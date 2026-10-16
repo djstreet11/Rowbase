@@ -103,3 +103,6 @@ short: facts and rules only, no history.
   a ScrollView whose content is wider than the viewport centers and clips it → `[.vertical, .horizontal]` + `.defaultScrollAnchor(.topLeading)`.
 - 2026-10-07: Scratch fixture for filters/builder: `shop` (customers + orders with FK, NULLs/'' values) in `.scratch-home/shop.db`
   and DB `rowbase_scratch` on MariaDB/PG; connections "shop lite/my/pg" in the scratch store. Never use `rowbase_test` (tests drop it).
+- 2026-10-15: LinkedIn kit = promo/linkedin (untracked): src/studio.html + `node src/render.mjs .` (headless Chrome over CDP, no deps)
+  → PDF carousel, post PNGs, GIF frames; demo data = .scratch-home/promo (PG `rowbase_demo`, fictional). On RO connections
+  `WITH … DELETE` / `EXPLAIN ANALYZE <write>` pass the guard and are stopped by the READ ONLY tx (layer 3) — word marketing accordingly.
