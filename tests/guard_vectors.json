@@ -15,7 +15,10 @@
    "SELECT 'it\\'s;'",
    "SELECT `we;ird` FROM t",
    "SELECT 'into outfile'",
-   "SELECT 'a\\'; DELETE FROM t; SELECT '"
+   "SELECT 'a\\'; DELETE FROM t; SELECT '",
+   "SELECT /* note */ 1",
+   "SELECT /*!40001 SQL_NO_CACHE */ * FROM t",
+   "SELECT '/*!' FROM t"
   ],
   "postgres": [
    "SELECT 1",
@@ -46,7 +49,13 @@
    "SELECT GET_LOCK('x', 1)",
    "SET @a = 1",
    "SELECT * FROM t LOCK IN SHARE MODE",
-   ""
+   "",
+   "SELECT /*! SLEEP(1) */ AS s",
+   "SELECT 1 /*!50000 INTO OUTFILE '/tmp/x' */",
+   "SELECT /*M! SLEEP(1) */ 1",
+   "SELECT 1 /*! FOR UPDATE */",
+   "SELECT 1 /*!50000INTO OUTFILE '/tmp/x'*/",
+   "SELECT 1 /*!; DELETE FROM t */"
   ],
   "postgres": [
    "UPDATE t SET a = 1",
@@ -86,6 +95,12 @@
    "dialect": "mysql",
    "sql": "/* hi */ select 1",
    "clean": "/* hi */ select 1",
+   "first": "SELECT"
+  },
+  {
+   "dialect": "mysql",
+   "sql": "SELECT 1 /*! SQL_NO_CACHE */;",
+   "clean": "SELECT 1 /*! SQL_NO_CACHE */",
    "first": "SELECT"
   }
  ]

@@ -25,18 +25,28 @@ FORBIDDEN = {
     "sqlite": [r"\bLOAD_EXTENSION\s*\(", r"\bWRITEFILE\s*\(", r"\bREADFILE\s*\(", r"\bEDIT\s*\("],
 }
 _DOLLAR = re.compile(r"\$([A-Za-z_]\w*)?\$")
+_EXEC = re.compile(r"/\*M?!\d*")
 
 
 def scan(sql, dialect):
     """Same-length copy of sql with comments and literal/quoted-identifier contents blanked (positions map 1:1)."""
-    out, i, n = [], 0, len(sql)
+    out, i, n, xc = [], 0, len(sql), False
     while i < n:
         c, two = sql[i], sql[i:i + 2]
+        if xc and two == "*/":  # end of a MySQL executable comment, kept so the cleaned SQL stays balanced
+            out.append("*/")
+            i, xc = i + 2, False
+            continue
         if two == "--" or (c == "#" and dialect == "mysql"):
             j = sql.find("\n", i)
             j = n if j < 0 else j
             out.append(" " * (j - i))
             i = j
+            continue
+        m = dialect == "mysql" and two == "/*" and _EXEC.match(sql, i)
+        if m:  # /*! … */ and /*M! … */ are executed by MySQL/MariaDB: blank only the markers, scan the body
+            out.append(" " * (m.end() - i))
+            i, xc = m.end(), True
             continue
         if two == "/*":
             j = sql.find("*/", i + 2)

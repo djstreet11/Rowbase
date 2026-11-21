@@ -23,7 +23,7 @@ public enum SQLGuard {
     /// Same-length (in UTF-8 bytes) copy with comments and literal/quoted-identifier contents blanked.
     public static func scan(_ sql: String, _ d: Dialect) -> [UInt8] {
         let s = Array(sql.utf8), n = s.count
-        var out = s, i = 0
+        var out = s, i = 0, xc = false
         func blank(_ a: Int, _ b: Int) { for k in a..<b { out[k] = 0x20 } }
         func isWord(_ c: UInt8) -> Bool { (c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || c == 0x5F || c >= 0x80 }
         while i < n {
@@ -31,6 +31,13 @@ public enum SQLGuard {
             if (c == 0x2D && nx == 0x2D) || (c == 0x23 && d == .mysql) {                  // -- or # comment
                 var j = i; while j < n && s[j] != 0x0A { j += 1 }
                 blank(i, j); i = j; continue
+            }
+            if xc && c == 0x2A && nx == 0x2F { xc = false; i += 2; continue }              // end of /*! … */ (kept)
+            if d == .mysql && c == 0x2F && nx == 0x2A && i + 2 < n
+                && (s[i + 2] == 0x21 || (s[i + 2] == 0x4D && i + 3 < n && s[i + 3] == 0x21)) {   // /*! or /*M!: executed by MySQL
+                var j = i + (s[i + 2] == 0x21 ? 3 : 4)
+                while j < n && s[j] >= 0x30 && s[j] <= 0x39 { j += 1 }
+                blank(i, j); i = j; xc = true; continue                                    // scan the body
             }
             if c == 0x2F && nx == 0x2A {                                                   // /* comment */
                 var j = i + 2; while j + 1 < n && !(s[j] == 0x2A && s[j + 1] == 0x2F) { j += 1 }
