@@ -2,6 +2,11 @@
 
 Newest on top. Format: Context | Decision | Alternatives | Consequences.
 
+## 2026-11-21 — Agent knowledge files moved into CLAUDE.md (supersedes 2026-10-03 entry)
+Context: user installed shared Working Rules (CLAUDE.md) + `worker` subagent. | Decision: CLAUDE.md = Working Rules + project facts;
+AGENTS.md only `@CLAUDE.md` for Amp; `docs/progress.md` holds current state. | Alternatives: keep AGENTS.md canonical (rejected — rules require
+CLAUDE.md). | Consequences: `learn` skill rewritten to target CLAUDE.md + progress.md.
+
 ## 2026-10-05 — Auto-update: Sparkle 2 for the app, `rowbase update` for one-file binaries (design, docs/UPDATES.md)
 Context: user wants the Claude/PhpStorm flow — Check for Updates → Install → relaunch. Decision: native app uses Sparkle 2
 (MIT) with an EdDSA-signed appcast published as a GitHub release asset (`releases/latest/download/appcast.xml`), update
