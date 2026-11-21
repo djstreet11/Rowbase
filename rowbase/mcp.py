@@ -1,7 +1,8 @@
 """MCP server (stdio, JSON-RPC 2.0) — lets AI assistants explore and query saved connections safely.
 
 Stdlib only. Settings live in ~/.config/rowbase/settings.json → "mcp" (see store.MCP_DEFAULTS):
-  allowWrites  false → every connection is forced read-only for MCP, even if write-enabled in Rowbase
+  allowWrites  false → every connection is forced read-only for MCP, even if write-enabled in Rowbase;
+               true → only apply_changes may write (query/sample/count/explain always run read-only)
   connections  "*" or a list of connection names/ids exposed to MCP
   maxRows, timeout, format (toon|csv|json|md), toolset (full|minimal)
 Results default to TOON (token-efficient tables). `guide` / resource rowbase://guide is the built-in knowledge base.
@@ -82,14 +83,15 @@ def _exposed(c, cfg):
     return sel == "*" or c["id"] in sel or c["name"] in sel
 
 
-def _conn(name, database=None):
-    """Resolve a connection for MCP use, applying the exposure list, database override and forced read-only."""
+def _conn(name, database=None, write=False):
+    """Resolve a connection for MCP use: exposure list, database override, and read-only for every tool except
+    apply_changes (write=True), which still needs allowWrites and a write-enabled connection."""
     cfg = _settings()
     c = store.get(name)
     if not _exposed(c, cfg):
         raise QueryError(f"Connection '{name}' is not exposed to MCP (Rowbase settings → AI / MCP).")
     c = dict(c)
-    if not cfg["allowWrites"]:
+    if not (write and cfg["allowWrites"]):
         c["readOnly"] = True
     if database:
         c["database"] = database
@@ -209,7 +211,7 @@ def t_apply_changes(a):
     cfg = _settings()
     if not cfg["allowWrites"]:
         raise QueryError("Writes are disabled for MCP (Rowbase settings → AI / MCP → allow writes).")
-    c = _conn(a["connection"], a.get("database"))
+    c = _conn(a["connection"], a.get("database"), write=True)
     dry = a.get("dry_run", True)
     r = edit.apply(c, a["table"], a.get("changes") or [], dry_run=dry)
     return toon.encode({"dry_run": dry, "statements": r["statements"], "affected": r.get("affected") or []}) + \
@@ -287,9 +289,9 @@ TOOLS = {
               "Run exactly ONE SQL statement — the general tool for answering questions: specific columns, JOINs (follow fk "
               "from `describe`), filters, sorting, GROUP BY. Read-only connections accept only SELECT/SHOW/DESCRIBE/EXPLAIN/"
               "WITH/VALUES/TABLE (+PRAGMA on SQLite); multiple statements are refused. Prefer `sample`/`count` for simple "
-              "peeks and totals, `explain` for performance. A LIMIT is added automatically when missing. Returns "
-              "rows[N]{columns} plus rows, truncated (true = more rows exist — narrow with WHERE or raise limit) and ms; "
-              "write statements (only if writes are enabled) return affected instead." + ERRORS,
+              "peeks and totals, `explain` for performance. A LIMIT is added automatically when missing. Always read-only, "
+              "even when writes are enabled (row changes go through apply_changes). Returns rows[N]{columns} plus rows, "
+              "truncated (true = more rows exist — narrow with WHERE or raise limit) and ms." + ERRORS,
               {"connection": CONN, "database": DB, "sql": _p("A single SQL statement in the connection's dialect, without a trailing ';' chain."),
                "limit": {"type": "integer", "minimum": 1, "description": "Max rows (default 100; capped by settings, usually 200)."},
                "format": FMT},
@@ -338,10 +340,7 @@ def tool_list():
     for name, (fn, title, desc, props, req, level) in TOOLS.items():
         if cfg["toolset"] == "minimal" and level != "minimal":
             continue
-        ann = RO
-        if name == "query" and cfg["allowWrites"]:  # can run writes on write-enabled connections → be truthful
-            ann = {**RO, "readOnlyHint": False, "destructiveHint": True, "idempotentHint": False}
-        out.append({"name": name, "title": title, "description": desc, "annotations": {"title": title, **ann},
+        out.append({"name": name, "title": title, "description": desc, "annotations": {"title": title, **RO},
                     "inputSchema": {"type": "object", "properties": props, "required": req}})
     if cfg["allowWrites"]:
         name, fn, title, desc, props, req = WRITE_TOOL

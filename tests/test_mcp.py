@@ -74,7 +74,8 @@ class MCPTest(unittest.TestCase):
                     self.assertTrue(prop.get("description"), f"{t['name']}.{name} lacks a description")
         by = lambda r: {t["name"]: t for t in r["result"]["tools"]}
         self.assertTrue(by(ro)["query"]["annotations"]["readOnlyHint"])
-        self.assertFalse(by(rw)["query"]["annotations"]["readOnlyHint"])
+        for name in ("query", "sample", "count", "explain"):  # read tools stay read-only even with writes allowed
+            self.assertTrue(by(rw)[name]["annotations"]["readOnlyHint"])
         for name in ("sample", "count", "search_schema", "tables", "explain"):
             self.assertIn("instead", by(ro)[name]["description"], f"{name} should route to its alternative")
 
@@ -90,6 +91,17 @@ class MCPTest(unittest.TestCase):
         self.assertIn("dry_run: true", self.text(dry))
         self.assertIn("affected[1]: 1", self.text(real))
         self.assertIn('"note": "due"', self.text(check))
+
+    def test_read_tools_stay_read_only_when_writes_allowed(self):
+        q, ex, sm, cnt, check = self.session([
+            self.call("query", connection="shop", sql="DELETE FROM invoices"),
+            self.call("explain", connection="shop", sql="DELETE FROM invoices", analyze=True),
+            self.call("sample", connection="shop", table="invoices", where="1=1; DELETE FROM invoices"),
+            self.call("count", connection="shop", table="invoices", where="id IN (SELECT load_extension('x'))"),
+            self.call("count", connection="shop", table="invoices")], settings={"allowWrites": True})
+        for r in (q, sm, cnt):
+            self.assertTrue(r["result"].get("isError"), r)
+        self.assertEqual(self.text(check), "count: 2")  # explain on SQLite only plans; nothing was deleted
 
     def test_guide_resources_prompts_minimal(self):
         tools, guide, res, prompt = self.session([

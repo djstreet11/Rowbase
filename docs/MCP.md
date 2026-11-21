@@ -17,8 +17,9 @@ claude mcp add rowbase -- /path/to/rowbase mcp                       # Claude Co
 - **Read-only by default.** Unless *Allow writes* is enabled in AI / MCP settings, every connection is forced read-only
   for MCP — even connections you made write-enabled in Rowbase. Read-only = one statement, allow-listed keywords,
   READ ONLY transaction + rollback, driver-level single statement.
-- **Writes** (when allowed, and only on write-enabled connections) go through `apply_changes`: structured row changes by
-  primary key, `dry_run=true` first (shows SQL), then one atomic transaction.
+- **Writes** (when allowed, and only on write-enabled connections) go only through `apply_changes`: structured row
+  changes by primary key, `dry_run=true` first (shows SQL), then one atomic transaction. `query`, `sample`, `count`
+  and `explain` always run read-only, even with writes allowed.
 - **Exposure**: choose which connections MCP can see. Passwords never leave the OS keychain.
 
 ## Tools
