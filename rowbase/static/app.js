@@ -621,8 +621,9 @@ function renderResult(t) {
   const badRow = row => typeI >= 0 && row[typeI] === 'ALL';
   const badCell = (row, i) => (i === typeI && row[i] === 'ALL') || (i === rowsI && +row[i] > 100000);
   if (t.mode === 'transpose') {
-    const head = '<th class="fld">Field</th>' + r.rows.map((_, ri) => `<th class="rn" data-row="${ri}" title="All fields of the row">${off + ri + 1}</th>`).join('');
-    const body = idx.map(i => `<tr><th class="fld" title="${esc(typeOf(r.cols[i]))}">${esc(r.cols[i])}</th>${r.rows.map((row, ri) =>
+    const order = viewOrder(t);
+    const head = '<th class="fld">Field</th>' + order.map((ri, k) => `<th class="rn" data-row="${ri}" title="All fields of the row">${off + k + 1}</th>`).join('');
+    const body = idx.map(i => `<tr><th class="fld" title="${esc(typeOf(r.cols[i]))}">${esc(r.cols[i])}</th>${order.map(ri => [r.rows[ri], ri]).map(([row, ri]) =>
       `<td class="${badCell(row, i) ? 'bad' : ''}">${cellHtml(row[i], i, ri, fkOf(r.cols[i]), urefOf(r.cols[i]))}</td>`).join('')}</tr>`).join('');
     el.innerHTML = `<table class="grid tp"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>` + (r.rows.length ? '' : '<div class="empty">Empty</div>');
     return;
@@ -634,24 +635,34 @@ function renderResult(t) {
   const shown = (row, ri, i) => (edits[ri] && r.cols[i] in edits[ri] ? edits[ri][r.cols[i]] : row[i]);
   const filt = canFilter(t) && !r.explain;
   const head = '<th class="rn">#</th>' + idx.map(i => `<th data-sort="${i}" title="${esc(typeOf(r.cols[i]))}">${esc(r.cols[i])}${s && s.i === i ? (s.dir > 0 ? ' ▲' : ' ▼') : ''}${filt ? `<span class="fb${fltCond(t, r.cols[i]) ? ' on' : ''}" data-fcol="${i}" title="Filter by ${esc(r.cols[i])}">${FUNNEL}</span>` : ''}</th>`).join('');
-  const body = insRows + r.rows.map((row, ri) => `<tr class="${badRow(row) ? 'bad' : ''}${del.has(ri) ? ' deleted' : ''}"><td class="rn" data-row="${ri}" title="All fields of the row">${off + ri + 1}</td>${idx.map(i => {
+  const body = insRows + viewOrder(t).map((ri, k) => [r.rows[ri], ri, k]).map(([row, ri, k]) => `<tr class="${badRow(row) ? 'bad' : ''}${del.has(ri) ? ' deleted' : ''}"><td class="rn" data-row="${ri}" title="All fields of the row">${off + k + 1}</td>${idx.map(i => {
     const v = shown(row, ri, i), ed = edits[ri] && r.cols[i] in edits[ri];
     return `<td class="${badCell(row, i) ? 'bad' : ''}${ed ? ' edited' : ''}" data-c="${i}" data-r="${ri}" title="${v === null ? '' : esc(String(v).slice(0, 500))}">${cellHtml(v, i, ri, ed ? null : fkOf(r.cols[i]), !ed && urefOf(r.cols[i]))}</td>`;
   }).join('')}</tr>`).join('');
   el.innerHTML = `<table class="grid"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>` + (r.rows.length || insRows ? '' : '<div class="empty">Empty</div>');
 }
 
-function sortBy(t, i) {
-  const r = t.res, cur = t.sort, dir = cur && cur.i === i ? -cur.dir : 1;
-  t.sort = {i, dir};
-  r.rows.sort((a, b) => {
-    const x = a[i], y = b[i];
+// Sorting permutes a view order and never reorders r.rows: staged edits/deletes are keyed by row index.
+function viewOrder(t) {
+  const r = t.res, s = t.sort;
+  if (!s) return r.rows.map((_, ri) => ri);
+  if (t.orderOf === r && t.orderKey === s.i * s.dir && t.order.length === r.rows.length) return t.order;
+  const {i, dir} = s;
+  t.order = r.rows.map((_, ri) => ri).sort((ra, rb) => {
+    const x = r.rows[ra][i], y = r.rows[rb][i];
     if (x === y) return 0;
     if (x === null) return 1;
     if (y === null) return -1;
     const nx = +x, ny = +y;
     return (!isNaN(nx) && !isNaN(ny) ? nx - ny : String(x).localeCompare(String(y))) * dir;
   });
+  t.orderOf = r; t.orderKey = s.i * s.dir;
+  return t.order;
+}
+
+function sortBy(t, i) {
+  const cur = t.sort;
+  t.sort = {i, dir: cur && cur.i === i ? -cur.dir : 1};
   renderResult(t);
 }
 
@@ -1379,10 +1390,10 @@ async function renderStructure(t) {
 function exportRes(t, kind) {
   const r = t.res;
   if (!r) return;
-  const idx = visibleCols(t);
+  const idx = visibleCols(t), rows = viewOrder(t).map(ri => r.rows[ri]);
   const text = kind === 'json'
-    ? JSON.stringify(r.rows.map(row => Object.fromEntries(idx.map(i => [r.cols[i], row[i]]))), null, 2)
-    : [idx.map(i => r.cols[i]).join('\t'), ...r.rows.map(row => idx.map(i => row[i] === null ? '' : String(row[i]).replace(/[\t\n]/g, ' ')).join('\t'))].join('\n');
+    ? JSON.stringify(rows.map(row => Object.fromEntries(idx.map(i => [r.cols[i], row[i]]))), null, 2)
+    : [idx.map(i => r.cols[i]).join('\t'), ...rows.map(row => idx.map(i => row[i] === null ? '' : String(row[i]).replace(/[\t\n]/g, ' ')).join('\t'))].join('\n');
   navigator.clipboard.writeText(text).then(() => toast(`Copied ${r.rows.length} rows as ${kind.toUpperCase()}`, true), () => toast('Copy failed'));
 }
 
