@@ -18,7 +18,7 @@ BINARY = re.compile(r"binary|blob|bytea", re.I)
 
 
 def build(drv, info, changes):
-    """Validate and turn changes into SQL statements (no database access)."""
+    """Validate and turn changes into (op, sql, change, where) tuples (no database access)."""
     cols = {c["name"]: c for c in info["columns"]}
     pk = [c["name"] for c in info["columns"] if c["key"] == "PRI"]
     q, lit = drv.ident, drv.lit
@@ -50,10 +50,12 @@ def build(drv, info, changes):
             if not s:
                 continue
             check_cols(s, f"change #{i}")
+            w = where(ch.get("key") or {})
             out.append(("update", f"UPDATE {table} SET " + ", ".join(f"{col(k)} = {value(v)}" for k, v in s.items())
-                        + f" WHERE {where(ch.get('key') or {})}", ch))
+                        + f" WHERE {w}", ch, w))
         elif op == "delete":
-            out.append(("delete", f"DELETE FROM {table} WHERE {where(ch.get('key') or {})}", ch))
+            w = where(ch.get("key") or {})
+            out.append(("delete", f"DELETE FROM {table} WHERE {w}", ch, w))
         elif op == "insert":
             v = {k: x for k, x in (ch.get("values") or {}).items()}
             check_cols(v, f"change #{i}")
@@ -61,7 +63,7 @@ def build(drv, info, changes):
                 sql = f"INSERT INTO {table} (" + ", ".join(col(k) for k in v) + ") VALUES (" + ", ".join(value(x) for x in v.values()) + ")"
             else:
                 sql = f"INSERT INTO {table} () VALUES ()" if drv.name == "mysql" else f"INSERT INTO {table} DEFAULT VALUES"
-            out.append(("insert", sql, ch))
+            out.append(("insert", sql, ch, None))
         else:
             raise QueryError(f"Change #{i}: unknown op '{op}'.")
     return out
@@ -76,13 +78,13 @@ def apply(conn, table, changes, dry_run=False, timeout=30):
     info = engine.table_info(conn, table, pooled=False)
     stmts = build(drv, info, changes)
     if dry_run or not stmts:
-        return {"statements": [s for _, s, _ in stmts], "affected": []}
+        return {"statements": [s for _, s, _, _ in stmts], "affected": []}
     db = engine._open(c, pw, timeout)
     affected, ok = [], False
     try:
         drv.begin(db, False, timeout)
         started = time.monotonic()
-        for n, (op, sql, ch) in enumerate(stmts, 1):
+        for n, (op, sql, ch, w) in enumerate(stmts, 1):
             try:
                 cur = drv.run(db, sql)
             except Exception as e:
@@ -90,14 +92,14 @@ def apply(conn, table, changes, dry_run=False, timeout=30):
             count = cur.rowcount
             if op == "update" and count == 0:
                 # MySQL reports 0 when the new values equal the old ones: confirm the row exists
-                cur = drv.run(db, f"SELECT COUNT(*) FROM {info['quoted']} WHERE " + sql.split(" WHERE ", 1)[1])
+                cur = drv.run(db, f"SELECT COUNT(*) FROM {info['quoted']} WHERE {w}")
                 count = cur.fetchone()[0]
             if count != 1:
                 raise QueryError(f"Statement {n} affected {count} rows (expected exactly 1) — nothing was saved.\n{sql}")
             affected.append(count)
         db.commit()
         ok = True
-        return {"statements": [s for _, s, _ in stmts], "affected": affected, "elapsed": time.monotonic() - started}
+        return {"statements": [s for _, s, _, _ in stmts], "affected": affected, "elapsed": time.monotonic() - started}
     finally:
         if not ok:
             try:

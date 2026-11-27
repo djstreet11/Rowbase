@@ -430,6 +430,10 @@ class EditTest(unittest.TestCase):
         self.assertEqual(rows[1], "it's \\ edited")
         self.assertNotIn(3, rows)
         self.assertIn("new", rows.values())
+        # update to the current value (MySQL reports 0 rows → re-check) where the value contains " WHERE "
+        tricky = {"op": "update", "key": {"id": "2"}, "set": {"note": "a WHERE 1=1 -- "}}
+        self.assertEqual(edit.apply(rw, t, [tricky])["affected"], [1])
+        self.assertEqual(edit.apply(rw, t, [tricky])["affected"], [1])
         # a missing row rolls back the whole batch
         with self.assertRaises(QueryError):
             edit.apply(rw, t, [{"op": "update", "key": {"id": "1"}, "set": {"note": "rolled back"}},
