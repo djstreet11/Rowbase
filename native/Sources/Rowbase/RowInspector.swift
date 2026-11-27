@@ -127,9 +127,7 @@ struct RowInspector: View {
     }
 
     private func openRef(_ tab: WorkTab, _ ref: Reference, value: String) {
-        let d = tab.connection.dialect
-        let lit = value.range(of: #"^-?\d+(\.\d+)?$"#, options: .regularExpression) != nil ? value : d.literal(value)
-        state.openTable(ref.table, where: "\(d.column(ref.column)) = \(lit)", chain: state.chain(from: tab, via: ref.refColumn), connection: tab.connection)
+        state.followTo(ref.table, column: ref.column, value: value, from: tab, via: ref.refColumn)
     }
 }
 

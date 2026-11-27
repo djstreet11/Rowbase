@@ -330,9 +330,7 @@ final class AppState {
     /// Follow a link cell: a real foreign key, else an implicit UUID reference (`hint`: sibling type-column value).
     func followFK(from tab: WorkTab, column: String, value: String, hint: String? = nil) {
         if !tab.isQuery, let fk = tab.info?.columns.first(where: { $0.name == column })?.fk {
-            let d = tab.connection.dialect
-            let lit = value.range(of: #"^-?\d+(\.\d+)?$"#, options: .regularExpression) != nil ? value : d.literal(value)
-            openTable(fk.table, where: "\(d.column(fk.column)) = \(lit)", chain: chain(from: tab, via: column), connection: tab.connection)
+            followTo(fk.table, column: fk.column, value: value, from: tab, via: column)
             return
         }
         guard Refs.isUUID(value) else { return }
@@ -394,9 +392,21 @@ final class AppState {
 
     private func openRef(_ m: RefMatch, value: String, from tab: WorkTab, via column: String, tables: [RefTable]) {
         guard let t = tables.first(where: { $0.name == m.table }) else { return }
-        let d = tab.connection.dialect
-        openTable(t.name, where: "\(d.column(t.pk)) = \(d.literal(value.lowercased()))", chain: chain(from: tab, via: column),
-                  connection: tab.connection, label: m.label.isEmpty ? nil : m.label)
+        followTo(t.name, column: t.pk, value: value.lowercased(), type: t.pkType, from: tab, via: column, label: m.label.isEmpty ? nil : m.label)
+    }
+
+    /// Open `table` filtered to `column = value`. The literal follows the target column's type (QueryBuilder.literal:
+    /// UNHEX for binary(16), quoted '00123' on text keys), the same path as column filters — pinned by query_vectors.json.
+    func followTo(_ table: String, column: String, value: String, type: String? = nil, from tab: WorkTab, via: String?, label: String? = nil) {
+        let c = tab.connection, crumbs = chain(from: tab, via: via)
+        Task {
+            var typ = type
+            if typ == nil { typ = (try? await tableInfo(for: c, table: table))?.columns.first { $0.name == column }?.type }
+            let cond = FilterGroup(conds: [FilterCond(col: column, op: "eq", value: value)])
+            let w = (try? QueryBuilder.filterWhere(c.dialect, cond, types: [column: typ ?? ""]))
+                ?? "\(c.dialect.column(column)) = \(QueryBuilder.literal(c.dialect, value, type: typ ?? ""))"
+            openTable(table, where: w, chain: crumbs, connection: c, label: label)
+        }
     }
 
     func chain(from tab: WorkTab, via: String?) -> [Crumb] {

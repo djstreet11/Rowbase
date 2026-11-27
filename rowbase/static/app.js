@@ -32,7 +32,6 @@ const dq = d => (d === 'mysql' ? '`' : '"');
 const quoteId = (d, n) => dq(d) + String(n).split(dq(d)).join(dq(d) + dq(d)) + dq(d);
 /** Identifier for suggestions: quoted only when needed ("schema.table" is quoted part by part on non-MySQL). */
 const idRef = (d, n) => (d === 'mysql' ? (/^\w+$/.test(n) ? n : quoteId(d, n)) : n.split('.').map(p => (/^[a-z_][a-z0-9_]*$/.test(p) ? p : quoteId(d, p))).join('.'));
-const sqlLit = v => (/^-?\d+(\.\d+)?$/.test(String(v)) ? String(v) : "'" + String(v).replace(/'/g, "''") + "'");
 const READ_FIRST = /^(SELECT|SHOW|EXPLAIN|DESC|DESCRIBE|WITH|VALUES|TABLE|PRAGMA)$/i;
 
 // ------------------------------------------------------------------ schema cache
@@ -1145,12 +1144,19 @@ function tableToBuilder(t) {
 // ------------------------------------------------------------------ foreign keys
 
 const crumbOf = (t, via) => ({tabId: t.id, table: t.type === 'table' ? t.table : null, where: t.where, title: tabTitle(t), via});
+/** Open `table` filtered to `col = v`; the literal follows the target column's type (query.literal: UNHEX, quoted '00123'). */
+async function followTo(t, table, col, v, via, label) {
+  try {
+    const {where} = await api('/api/build', {conn: t.conn, table, filters: {match: 'all', conds: [{col, op: 'eq', value: String(v)}]}});
+    openTable(table, {where, chain: [...t.chain, crumbOf(t, via)], conn: t.conn, label});
+  } catch (e) { toast(e.message); }
+}
 function followFk(t, ri, ci, anchor) {
   const r = t.res, col = r.cols[ci], v = r.rows[ri][ci];
   const fk = t.type === 'table' ? Schema.sync(t.conn, t.table)?.columns.find(c => c.name === col)?.fk : null;
   if (v === null) return;
   if (!fk) return isUUID(String(v)) && followRef(t, ri, ci, anchor);
-  openTable(fk.table, {where: `${quoteId(driverOf(t.conn), fk.column)} = ${sqlLit(v)}`, chain: [...t.chain, crumbOf(t, col)], conn: t.conn});
+  followTo(t, fk.table, fk.column, v, col);
 }
 
 // ------------------------------------------------------------------ implicit UUID references (contract: rowbase/refs.py)
@@ -1193,8 +1199,7 @@ async function followRef(t, ri, ci, anchor) {
     const res = await api('/api/resolve', {conn: t.conn, value, table: t.type === 'table' ? t.table : null, column: col, hint});
     if (!res.matches.length) { status('Not found'); return toast(`${value} not found in ${res.searched ?? 0} tables with a UUID key`); }
     status(`Found (${res.how})`);
-    const open = m => openTable(m.table, {where: `${quoteId(driverOf(t.conn), m.pk)} = ${sqlLit(value)}`, chain: [...t.chain, crumbOf(t, col)],
-      conn: t.conn, label: m.label});
+    const open = m => followTo(t, m.table, m.pk, value, col, m.label);
     if (res.matches.length === 1) return open(res.matches[0]);
     closePops();
     const p = document.createElement('div');
@@ -1702,7 +1707,7 @@ $('#rowBody').onclick = e => {
   if (ref.dataset.rb !== undefined) {
     const x = Schema.sync(t.conn, t.table).referencedBy[+ref.dataset.rb], v = t.res.rows[ri][t.res.cols.indexOf(x.refColumn)];
     closeDrawer('#rowDrawer');
-    openTable(x.table, {where: `${quoteId(driverOf(t.conn), x.column)} = ${sqlLit(v)}`, chain: [...t.chain, crumbOf(t, x.refColumn)], conn: t.conn});
+    if (v !== null) followTo(t, x.table, x.column, v, x.refColumn);
   } else { closeDrawer('#rowDrawer'); followFk(t, ri, +ref.dataset.ci, null); }
 };
 $('#rowCopy').onclick = () => {

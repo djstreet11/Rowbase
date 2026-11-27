@@ -3760,6 +3760,174 @@
     "uid": "uuid"
    },
    "expected": "\"name\" ~* '^a.*z$' AND CAST(\"id\" AS TEXT) ~* '1'"
+  },
+  {
+   "dialect": "mysql",
+   "group": {
+    "match": "all",
+    "conds": [
+     {
+      "col": "sku",
+      "op": "eq",
+      "value": "00123"
+     }
+    ]
+   },
+   "types": {
+    "sku": "varchar(20)",
+    "id": "int(11)",
+    "ref": "binary(16)",
+    "uid": "uuid",
+    "code": "character varying(20)"
+   },
+   "expected": "`sku` = '00123'"
+  },
+  {
+   "dialect": "postgres",
+   "group": {
+    "match": "all",
+    "conds": [
+     {
+      "col": "sku",
+      "op": "eq",
+      "value": "00123"
+     }
+    ]
+   },
+   "types": {
+    "sku": "varchar(20)",
+    "id": "int(11)",
+    "ref": "binary(16)",
+    "uid": "uuid",
+    "code": "character varying(20)"
+   },
+   "expected": "\"sku\" = '00123'"
+  },
+  {
+   "dialect": "sqlite",
+   "group": {
+    "match": "all",
+    "conds": [
+     {
+      "col": "sku",
+      "op": "eq",
+      "value": "00123"
+     }
+    ]
+   },
+   "types": {
+    "sku": "varchar(20)",
+    "id": "int(11)",
+    "ref": "binary(16)",
+    "uid": "uuid",
+    "code": "character varying(20)"
+   },
+   "expected": "\"sku\" = '00123'"
+  },
+  {
+   "dialect": "postgres",
+   "group": {
+    "match": "all",
+    "conds": [
+     {
+      "col": "code",
+      "op": "eq",
+      "value": "-7.50"
+     }
+    ]
+   },
+   "types": {
+    "sku": "varchar(20)",
+    "id": "int(11)",
+    "ref": "binary(16)",
+    "uid": "uuid",
+    "code": "character varying(20)"
+   },
+   "expected": "\"code\" = '-7.50'"
+  },
+  {
+   "dialect": "postgres",
+   "group": {
+    "match": "all",
+    "conds": [
+     {
+      "col": "id",
+      "op": "eq",
+      "value": "00123"
+     }
+    ]
+   },
+   "types": {
+    "sku": "varchar(20)",
+    "id": "int(11)",
+    "ref": "binary(16)",
+    "uid": "uuid",
+    "code": "character varying(20)"
+   },
+   "expected": "\"id\" = 00123"
+  },
+  {
+   "dialect": "mysql",
+   "group": {
+    "match": "all",
+    "conds": [
+     {
+      "col": "ref",
+      "op": "eq",
+      "value": "01a10b76-b42b-7b6e-a27a-4a33f5a8b175"
+     }
+    ]
+   },
+   "types": {
+    "sku": "varchar(20)",
+    "id": "int(11)",
+    "ref": "binary(16)",
+    "uid": "uuid",
+    "code": "character varying(20)"
+   },
+   "expected": "`ref` = UNHEX('01A10B76B42B7B6EA27A4A33F5A8B175')"
+  },
+  {
+   "dialect": "postgres",
+   "group": {
+    "match": "all",
+    "conds": [
+     {
+      "col": "uid",
+      "op": "eq",
+      "value": "01a10b76-b42b-7b6e-a27a-4a33f5a8b175"
+     }
+    ]
+   },
+   "types": {
+    "sku": "varchar(20)",
+    "id": "int(11)",
+    "ref": "binary(16)",
+    "uid": "uuid",
+    "code": "character varying(20)"
+   },
+   "expected": "\"uid\" = '01a10b76-b42b-7b6e-a27a-4a33f5a8b175'"
+  },
+  {
+   "dialect": "mysql",
+   "group": {
+    "match": "all",
+    "conds": [
+     {
+      "col": "sku",
+      "op": "eq",
+      "value": "a\\'b"
+     }
+    ]
+   },
+   "types": {
+    "sku": "varchar(20)",
+    "id": "int(11)",
+    "ref": "binary(16)",
+    "uid": "uuid",
+    "code": "character varying(20)"
+   },
+   "expected": "`sku` = 'a\\\\''b'"
   }
  ],
  "queries": [
