@@ -1,11 +1,15 @@
 """Local web UI server: static files from ./static + JSON API. Listens on 127.0.0.1 only.
 
 Same engine/guard as the CLI. Executed queries are appended to ~/.config/rowbase/history.jsonl.
-API requests must carry `X-Rowbase: 1` (blocks cross-site requests) and a localhost Host header (blocks DNS rebinding).
+API requests must carry `X-Rowbase: 1` (blocks cross-site requests), a localhost Host header (blocks DNS rebinding)
+and the UI token (blocks other local users/processes): the opened URL carries `?t=<token>`, exchanged for an HttpOnly
+SameSite=Strict cookie. The token lives in $ROWBASE_HOME/ui-token (0600) so restarts and self-updates keep the session.
 """
 import datetime
+import hmac
 import json
 import os
+import secrets
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,6 +22,33 @@ STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 STATIC_TYPES = {"index.html": "text/html", "app.css": "text/css", "app.js": "application/javascript"}
 
 _cache, _lock = {}, threading.Lock()
+COOKIE = "rowbase_token"
+_token = None
+
+
+def ui_token():
+    """Per-user secret for the web API, created once with mode 0600."""
+    global _token
+    if _token:
+        return _token
+    path = os.path.join(store.HOME, "ui-token")
+    try:
+        with open(path) as f:
+            _token = f.read().strip()
+    except FileNotFoundError:
+        pass
+    if not _token:
+        os.makedirs(store.HOME, mode=0o700, exist_ok=True)
+        tok = secrets.token_urlsafe(24)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(tok)
+        _token = tok
+    return _token
+
+
+def _same(a, b):
+    return bool(a) and hmac.compare_digest(a.encode(), b.encode())
 
 
 def cached(key, fn):
@@ -224,7 +255,17 @@ class Handler(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
         if host not in ("127.0.0.1", "localhost", "[::1]"):
             return False
-        return not api or self.headers.get("X-Rowbase") == "1"
+        return not api or (self.headers.get("X-Rowbase") == "1" and self.authed())
+
+    def authed(self):
+        tok = ui_token()
+        if _same(self.headers.get("X-Rowbase-Token") or "", tok):
+            return True
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == COOKIE and _same(v, tok):
+                return True
+        return False
 
     def handle_api(self, fn):
         try:
@@ -239,6 +280,18 @@ class Handler(BaseHTTPRequestHandler):
         p = {k: v[0] for k, v in parse_qs(url.query).items()}
         if not self.allowed(url.path.startswith("/api/")):
             return self.send(403, {"error": "forbidden"})
+        if url.path == "/" and "t" in p:  # token from the opened URL → cookie, then drop it from the address bar
+            if not _same(p["t"], ui_token()):
+                return self.send(403, b"Invalid token. Open the link printed by `rowbase ui`.", "text/plain; charset=utf-8")
+            self.send_response(302)
+            self.send_header("Set-Cookie", f"{COOKIE}={ui_token()}; Path=/; HttpOnly; SameSite=Strict")
+            self.send_header("Location", "/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if url.path == "/" and not self.authed():
+            return self.send(403, b"<!doctype html><title>Rowbase</title><p style='font:15px system-ui;margin:3em'>"
+                                  b"Open Rowbase with <code>rowbase ui</code> (or the link it prints).</p>", "text/html; charset=utf-8")
         name = "index.html" if url.path == "/" else url.path.lstrip("/")
         if name in STATIC_TYPES:
             with open(os.path.join(STATIC_DIR, name), "rb") as f:
@@ -307,7 +360,7 @@ def _running(port):
     """Version of a Rowbase UI already listening on this port, else None."""
     import urllib.request
     try:
-        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/version", headers={"X-Rowbase": "1"})
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/version", headers={"X-Rowbase": "1", "X-Rowbase-Token": ui_token()})
         with urllib.request.urlopen(req, timeout=2) as r:
             return json.loads(r.read()).get("current")
     except Exception:
@@ -319,13 +372,13 @@ def serve(port=8765, open_browser=True):
         srv = make_server(port)
     except OSError:
         if _running(port):  # launched again (app menu, double-click): reuse the running UI
-            url = f"http://127.0.0.1:{port}/"
+            url = f"http://127.0.0.1:{port}/?t={ui_token()}"
             print(f"Rowbase UI is already running: {url}")
             if open_browser:
                 webbrowser.open(url)
             return
         srv = make_server(0)  # port taken by something else
-    url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    url = f"http://127.0.0.1:{srv.server_address[1]}/?t={ui_token()}"
     print(f"Rowbase UI: {url}  (Ctrl+C to stop)")
     if open_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()

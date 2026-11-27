@@ -267,7 +267,7 @@ class ServerTest(unittest.TestCase):
         cls.srv.shutdown()
 
     def call(self, path, body=None, headers=None):
-        h = {"X-Rowbase": "1", **(headers or {})}
+        h = {"X-Rowbase": "1", "X-Rowbase-Token": server.ui_token(), **(headers or {})}
         req = urllib.request.Request(self.url + path, data=json.dumps(body).encode() if body is not None else None, headers=h)
         try:
             with urllib.request.urlopen(req) as r:
@@ -296,7 +296,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("/api/build", {"conn": self.cid, "query": {"from": {}}})[0], 400)
 
     def test_export(self):
-        req = urllib.request.Request(self.url + "/api/export", headers={"X-Rowbase": "1"},
+        req = urllib.request.Request(self.url + "/api/export", headers={"X-Rowbase": "1", "X-Rowbase-Token": server.ui_token()},
                                      data=json.dumps({"conn": self.cid, "sql": "SELECT * FROM t", "format": "csv", "table": "t"}).encode())
         with urllib.request.urlopen(req) as r:
             self.assertEqual(r.headers["Content-Disposition"], 'attachment; filename="t.csv"')
@@ -307,6 +307,18 @@ class ServerTest(unittest.TestCase):
     def test_security(self):
         self.assertEqual(self.call("/api/conns", headers={"X-Rowbase": "0"})[0], 403)
         self.assertEqual(self.call("/api/conns", headers={"Host": "evil.example"})[0], 403)
+        self.assertEqual(self.call("/api/conns", headers={"X-Rowbase-Token": "wrong"})[0], 403)
+        self.assertEqual(self.call("/api/conns/save", {"conn": {"name": "z", "driver": "sqlite", "path": "/x.db"}},
+                                   headers={"X-Rowbase-Token": ""})[0], 403)
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())  # URL token → cookie → API works
+        with opener.open(f"{self.url}/?t={server.ui_token()}") as r:
+            self.assertEqual(r.status, 200)
+        with opener.open(urllib.request.Request(self.url + "/api/conns", headers={"X-Rowbase": "1"})) as r:
+            self.assertEqual(r.status, 200)
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(self.url + "/?t=wrong")
+        self.assertEqual(e.exception.code, 403)
+        self.assertEqual(oct(os.stat(os.path.join(store.HOME, "ui-token")).st_mode & 0o777), "0o600")
 
     def test_conn_save_test_delete(self):
         code, c = self.call("/api/conns/save", {"conn": {"name": "x", "driver": "sqlite", "path": os.path.join(TMP, "s.db")}, "password": None})

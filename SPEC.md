@@ -54,7 +54,7 @@ pyproject.toml  deps (all pure Python): PyMySQL, pg8000, keyring · packaging/ o
   (`ROWBASE_SECRETS=file` forces it) → `ROWBASE_PASSWORD_<NAME>` env overrides.
 - URLs: `mysql|mariadb://`, `postgres|postgresql|pg://` (`?sslmode=`, `?socket=`), `sqlite:///abs/path`.
 
-### 2.4 HTTP API (header `X-Rowbase: 1`, Host must be localhost)
+### 2.4 HTTP API (header `X-Rowbase: 1`, Host must be localhost, UI token: `?t=` → HttpOnly cookie, or `X-Rowbase-Token`)
 GET `/api/conns`, `/api/tables?conn`, `/api/table?conn&name` → `{name, quoted, driver, columns[{…, fk}], indexes, referencedBy}`,
 `/api/history?limit&conn`, `/api/version[?force=1]` → `{current, latest, available, kind, how, notes_url, canSelfUpdate}`.
 POST `/api/build` (`{conn, table, filters}` → `{where}` · `{conn, query}` → `{sql}`), `/api/values` (`{conn, table, column,

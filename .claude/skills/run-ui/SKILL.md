@@ -9,8 +9,9 @@ description: Launch and verify the Rowbase local web UI (rowbase/server.py + row
 2. Use the scratch store unless the user wants their real connections:
    `ROWBASE_HOME=$PWD/.scratch-home ROWBASE_SECRETS=file .venv/bin/rowbase ui --port 8765 --no-open` (run_in_background).
    Scratch store may need connections: see `db-query` (`rowbase add`); local MariaDB/Postgres DB `rowbase_test` is created by tests.
-3. Open `http://127.0.0.1:8765/` in the built-in browser (`preview_start` with url). Only `127.0.0.1`/`localhost` Host is
-   accepted; API needs header `X-Rowbase: 1` (`curl -H 'X-Rowbase: 1' 127.0.0.1:8765/api/conns`).
+3. Open the printed `http://127.0.0.1:8765/?t=<token>` in the built-in browser (`preview_start` with url); the token
+   (`$ROWBASE_HOME/ui-token`, 0600) becomes a cookie. Only `127.0.0.1`/`localhost` Host is accepted; API needs
+   `X-Rowbase: 1` + the cookie or `X-Rowbase-Token` (`curl -H 'X-Rowbase: 1' -H "X-Rowbase-Token: $(cat .scratch-home/ui-token)" 127.0.0.1:8765/api/conns`).
 4. Static files are read per request → `static/*` edits need only a reload; Python edits need a restart.
 5. Verify: `get_page_text`/`read_page`, `read_console_messages` (onlyErrors), click through: connection manager, table tab,
    FK link, row drawer, console run, history. Check dark mode via `resize_window colorScheme`.
