@@ -111,16 +111,20 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
   Native app embeds the one-file CLI for MCP.
 
 ## Commands
-- Python: venv `.venv` (`pip install -e .`), CLI `.venv/bin/rowbase`. Tests: `python -m unittest discover -s tests -t .` (PG/MySQL auto-skip).
-- Swift: `swift test` in `native/`. Build/snapshot: `native-app` skill. Release: `release` skill.
+- Python: venv `.venv` (`pip install -e .`), CLI `.venv/bin/rowbase`. Tests: `python -m unittest discover -s tests -t .` (PG/MySQL auto-skip)
+  after any Python change; `node --check rowbase/static/app.js` + `run-ui` click-through after frontend changes.
+- Swift: `swift test` in `native/` after any change there or in `tests/*_vectors.json`; CI skips its PG/MySQL cases (no servers
+  on the macOS runner) — run them locally before tagging. Build/snapshot: `native-app` skill. Release: `release` skill.
 - Scratch config: `ROWBASE_HOME=$PWD/.scratch-home ROWBASE_SECRETS=file` keeps the real `~/.config/rowbase` and Keychain untouched.
 
 ## Conventions
 - Code, comments, docs, commits and UI strings in English.
 - Never weaken the RO layers (driver single-statement, guard, READ ONLY tx + rollback, sqlite `mode=ro`) without an explicit request;
-  any guard change needs vectors in `tests/test_guard.py`. Cross-track behaviour is pinned by shared JSON vectors — use that for new shared formats.
+  any guard change needs vectors in `tests/guard_vectors.json` (both suites read it; MySQL cases include `/*! … */`, `/*M! … */`).
+  Cross-track behaviour is pinned by shared JSON vectors — use that for new shared formats.
 - Secrets: never in `connections.json`/history/logs. Keychain service `rowbase`, account = conn id.
-- Contracts (SPEC §5) are shared with the native app: change deliberately and update SPEC.
+- Contracts (SPEC §5) are shared with the native app: change deliberately and update SPEC. A behaviour in both tracks without a
+  shared vector is a bug waiting to happen (unpinned today: history entry shape, connection-URL parsing, TLS option names).
 - Frontend `rowbase/static/`: zero deps, no frameworks/CDNs, `esc()` every interpolated value. Python: stdlib-first.
 - Style: compact, dense, small helpers, comments only for a non-obvious "why".
 - Git: branch `main`, remote `origin` = github.com/djstreet11/Rowbase (public). Logical commits with body + `Co-Authored-By`. Don't push unless asked.

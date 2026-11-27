@@ -26,7 +26,7 @@ rowbase/
   mcp.py      MCP server (stdio) + toon.py (token-efficient output); edit.py (row editing); export.py; tunnel.py (SSH)
   store.py    connections.json + secrets (keyring / 0600 file / env), URL parsing
   engine.py   execute (guard, auto LIMIT, pool, RO/RW tx), formatting, catalog (tables, table_info with FKs)
-  cli.py      `rowbase add|rm|conns|ping|tables|desc|q|ui`
+  cli.py      `rowbase add|rm|conns|ping|tables|desc|q|ui|doctor|mcp|update`
   server.py   stdlib HTTP server (127.0.0.1) + JSON API + history
   static/     vanilla JS/CSS UI (index.html, app.js, app.css)
 tests/        unittest: guard, engine+catalog on real SQLite/PG/MySQL, store, HTTP API
@@ -74,8 +74,9 @@ console results wrapped as `SELECT * FROM (<sql>) AS rb_f WHERE …`) and the **
 joins, columns/aggregates with implicit GROUP BY, conditions, sort, limit, live SQL, "Edit as SQL").
 
 ### 2.6 Known gaps
-- No query cancel; no SSH tunnel; no TLS options for MySQL; no editing grid (only SQL on RW connections).
-- Client-side sort sorts only the current page; grid not virtualized (slow >5k rows).
+- Web UI and MCP have no query cancel; MySQL has no TLS options in the Python track (the native app supports `ssl-mode`);
+  SSH is key/agent only. Results are fully buffered by the drivers (no streaming).
+- Web: client-side sort sorts only the current page; grid not virtualized (slow >5k rows).
 - No i18n yet (English only). Layout not adapted to very narrow windows (<700px): fixed 270px sidebar.
 
 ## 3. Product vision
@@ -86,7 +87,7 @@ joins, columns/aggregates with implicit GROUP BY, conditions, sort, limit, live 
 1. **Safe by default** — read-only unless switched per connection; env color tags (prod = red); writes reviewed before commit.
 2. **Fast** — instant open, virtualized grids, pooled sessions, cancelable queries.
 3. **Keyboard-first** — shortcuts everywhere; command palette (⌘K).
-4. **Agent-friendly** — CLI with stable JSON output, same guard and connection store; MCP server later.
+4. **Agent-friendly** — CLI with stable JSON output, same guard and connection store; MCP server (done).
 5. **Native look** — OS conventions, light/dark.
 
 ### 3.2 Target feature set
@@ -188,11 +189,11 @@ Deferred; keep contracts (§5) portable.
 |---|---|---|
 | 0 — Foundation | git, spec, agent file, skills | ✅ 2026-10-03 |
 | 1 — Python generalization | package, store + keychain, MySQL/PG/SQLite, FK navigation, connection manager UI, English UI, tests | ✅ core 2026-10-03 |
-| 1b — Python polish | query cancel, SSH tunnel, CSV/SQL export, server-side sort, virtualized grid, i18n (en/ru/uk) | next |
+| 1b — Python polish | query cancel, SSH tunnel, CSV/SQL export, server-side sort, virtualized grid, i18n (en/ru/uk) | 🟡 SSH, export, row editing done; rest open |
 | 2 — Native MVP | Swift app: connection manager (Keychain), MySQL+PG+SQLite, sidebar, virtualized grid, SQL editor, history, guard | ✅ 2026-10-04 |
-| 3 — Native parity+ | autocomplete, FK navigation, transpose, inspector, export, editing w/ pending changes, SSH, command palette | |
+| 3 — Native parity+ | autocomplete, FK navigation, transpose, inspector, export, editing w/ pending changes, SSH, command palette | ✅ except command palette |
 | 4 — Ship | signing/notarization, DMG, auto-update ([design](docs/UPDATES.md)), onboarding, import from TablePlus | 🟡 DMG + pipeline 2026-10-04; needs Developer ID |
-| 5 — Beyond | ER diagrams, AI assistant, MCP server, Linux/Windows | |
+| 5 — Beyond | ER diagrams, AI assistant, MCP server, Linux/Windows | 🟡 MCP server ✅ (PyPI + MCP Registry); Linux .deb / one-file binaries |
 
 ## 7. Open questions
 - License / monetization (open source? free core?).

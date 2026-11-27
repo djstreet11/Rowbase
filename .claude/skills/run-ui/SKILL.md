@@ -15,6 +15,9 @@ description: Launch and verify the Rowbase local web UI (rowbase/server.py + row
 4. Static files are read per request → `static/*` edits need only a reload; Python edits need a restart.
 5. Verify: `get_page_text`/`read_page`, `read_console_messages` (onlyErrors), click through: connection manager, table tab,
    FK link, row drawer, console run, history. Check dark mode via `resize_window colorScheme`.
+   Regression path after any `app.js` change: table → column filter → row inspector → follow an FK → console query → export
+   CSV → on an RW scratch connection (`shop rw`) edit a cell, sort by a header, check the SQL preview still targets the edited
+   row's PK. FK/ref changes: also follow a numeric-looking string key (`'00123'`). Report which steps were exercised.
 6. Stop the server when done (`kill $(lsof -ti :8765)`).
 
 Browser state: localStorage `tabs`, `activeTab`, `conn` (id), `hide:<connId>:<table>`. History: `$ROWBASE_HOME/history.jsonl`.

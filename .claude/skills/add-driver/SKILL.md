@@ -13,7 +13,8 @@ description: Add support for a new database engine (e.g. ClickHouse, MS SQL) to 
 2. **Guard** in `rowbase/guard.py`: `ALLOWED[dialect]`, `FORBIDDEN[dialect]`; extend `scan()` if the dialect has special
    comments/quotes (like PG `$$`, MySQL `#`/backslashes).
 3. **Store**: `parse_url` usually works via `drivers.get(scheme)`; add query options if needed. Add the driver to `pyproject.toml` deps.
-4. **Tests**: vectors in `tests/test_guard.py` (OK + BAD incl. comment/literal tricks); a `Base` subclass in
+4. **Tests**: vectors in `tests/guard_vectors.json` under the new dialect key (OK + BAD incl. comment/literal tricks and any
+   dialect-specific executable comment or escape mode); a `Base` subclass in
    `tests/test_engine.py` with `SCHEMA[...]`, `recreate()` branch, skip if server unavailable.
 5. **UI**: driver option in the connection manager, dialect quote char and EXPLAIN variants in `static/app.js`.
 6. Update SPEC §2/§3.2, run `learn`.
