@@ -14,6 +14,12 @@ import uuid as uuidlib
 from . import drivers, store, tunnel
 from .guard import QueryError, analyze, guard
 
+# A statement ending in its own row limit or a locking clause gets no auto LIMIT (appending one is a syntax error).
+# Same pattern in native Engine.swift (ownLimit).
+OWN_LIMIT = re.compile(r"(\bLIMIT\s+(\d+(\s*,\s*\d+)?|ALL)(\s+OFFSET\s+\d+(\s+ROWS?)?)?"
+                       r"|\bFETCH\s+(FIRST|NEXT)\s+(\S+\s+)?ROWS?\s+(ONLY|WITH\s+TIES)"
+                       r"|\bFOR\s+(NO\s+KEY\s+UPDATE|UPDATE|KEY\s+SHARE|SHARE)(\s+OF\s+[\w\s,.']+?)?(\s+(NOWAIT|SKIP\s+LOCKED))?"
+                       r"|\bLOCK\s+IN\s+SHARE\s+MODE)\s*$", re.I)
 FETCH_CAP = 50_000  # rows kept for statements that already carry their own LIMIT (or SHOW/EXPLAIN/…)
 
 # Long-running callers (web UI) reuse sessions: a new connection over VPN costs ~0.5 s, a statement ~0.05 s.
@@ -138,8 +144,7 @@ def execute(conn, sql, limit=100, timeout=30, ref_style="uuid", pooled=False, tr
     clean, first, bare = guard(sql, drv.dialect) if ro and not trusted else analyze(sql, drv.dialect)
     if not clean:
         raise QueryError("Empty query.")
-    limited = (first == "SELECT" or (first == "WITH" and ro)) and \
-        not re.search(r"\bLIMIT\s+\d+(\s*,\s*\d+)?(\s+OFFSET\s+\d+)?\s*$", bare, re.I)
+    limited = (first == "SELECT" or (first == "WITH" and ro)) and not OWN_LIMIT.search(bare)
     if limited:
         clean = f"{clean}\nLIMIT {int(limit) + 1}"
     key = _key(c)

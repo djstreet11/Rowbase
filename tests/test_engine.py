@@ -96,6 +96,16 @@ class Base:
         self.assertEqual(len(r["rows"]), 1)
         self.assertFalse(r["truncated"])
 
+    def test_own_limit_clauses(self):
+        o = self.orders
+        if self.driver == "postgres":
+            for sql in (f"SELECT * FROM {o} ORDER BY id FETCH FIRST 1 ROWS ONLY", f"SELECT * FROM {o} LIMIT ALL",
+                        f"SELECT * FROM {o} ORDER BY id OFFSET 1 ROWS FETCH NEXT 1 ROW ONLY"):
+                self.assertFalse(engine.execute(self.ro, sql, limit=2)["truncated"], sql)
+        if self.driver in ("postgres", "mysql"):
+            r = engine.execute(self.rw, f"SELECT * FROM {o} WHERE id = 1 FOR UPDATE", limit=2)
+            self.assertEqual(len(r["rows"]), 1)
+
     def test_read_only_refuses_writes(self):
         for sql in ("DELETE FROM users", "SELECT 1; DELETE FROM users", "UPDATE users SET name = 'x'"):
             with self.assertRaises(QueryError):

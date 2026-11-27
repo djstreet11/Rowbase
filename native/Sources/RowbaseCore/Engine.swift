@@ -66,13 +66,21 @@ public actor Engine {
         } catch {}
     }
 
+    /// Ends in its own row limit or a locking clause → no auto LIMIT. Same pattern as OWN_LIMIT in rowbase/engine.py.
+    static let ownLimit = #"(\bLIMIT\s+(\d+(\s*,\s*\d+)?|ALL)(\s+OFFSET\s+\d+(\s+ROWS?)?)?"#
+        + #"|\bFETCH\s+(FIRST|NEXT)\s+(\S+\s+)?ROWS?\s+(ONLY|WITH\s+TIES)"#
+        + #"|\bFOR\s+(NO\s+KEY\s+UPDATE|UPDATE|KEY\s+SHARE|SHARE)(\s+OF\s+[\w\s,.']+?)?(\s+(NOWAIT|SKIP\s+LOCKED))?"#
+        + #"|\bLOCK\s+IN\s+SHARE\s+MODE)\s*$"#
+    public static func hasOwnLimit(_ bare: String) -> Bool {
+        bare.range(of: ownLimit, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     public func execute(_ c: Connection, _ sql: String, limit: Int = 100, timeout: Int = 30, trusted: Bool = false,
                         runID: UUID? = nil) async throws -> QueryResult {
         let d = c.dialect
         let a = c.readOnly && !trusted ? try SQLGuard.check(sql, d) : SQLGuard.analyze(sql, d)
         guard !a.clean.isEmpty else { throw RowbaseError("Empty query.") }
-        let hasLimit = a.bare.range(of: #"\bLIMIT\s+\d+(\s*,\s*\d+)?(\s+OFFSET\s+\d+)?\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil
-        let limited = (a.first == "SELECT" || (a.first == "WITH" && c.readOnly)) && !hasLimit
+        let limited = (a.first == "SELECT" || (a.first == "WITH" && c.readOnly)) && !Self.hasOwnLimit(a.bare)
         let stmt = limited ? "\(a.clean)\nLIMIT \(limit + 1)" : a.clean
         var session = try await take(c)
         if let runID { running[runID] = (c, session) }

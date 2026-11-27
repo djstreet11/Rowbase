@@ -27,6 +27,15 @@ struct GuardVectors: Decodable {
         for (d, qs) in v.bad { for q in qs { #expect(throws: RowbaseError.self, "\(d): \(q)") { try SQLGuard.check(q, Dialect(driver: d)) } } }
     }
 
+    @Test func ownLimitSkipsAutoLimit() {
+        for q in ["SELECT 1 LIMIT 5", "SELECT 1 LIMIT 5, 10", "SELECT 1 LIMIT ALL", "SELECT 1 FETCH FIRST 1 ROWS ONLY",
+                  "SELECT 1 OFFSET 1 ROWS FETCH NEXT ROW ONLY", "SELECT * FROM t FOR UPDATE OF t SKIP LOCKED",
+                  "SELECT * FROM t FOR NO KEY UPDATE NOWAIT", "SELECT * FROM t LOCK IN SHARE MODE"] {
+            #expect(Engine.hasOwnLimit(q), "\(q)")
+        }
+        for q in ["SELECT 1", "SELECT * FROM (SELECT 1 LIMIT 1) x", "SELECT limit_col FROM t"] { #expect(!Engine.hasOwnLimit(q), "\(q)") }
+    }
+
     @Test func scanPreservesLength() {
         for group in [v.ok, v.bad] { for (d, qs) in group { for q in qs { #expect(SQLGuard.scan(q, Dialect(driver: d)).count == q.utf8.count) } } }
     }

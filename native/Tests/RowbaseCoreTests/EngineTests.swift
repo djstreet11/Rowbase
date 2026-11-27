@@ -91,6 +91,11 @@ enum Fixture {
         #expect(t.rows.count == 2 && t.truncated)
         let t1 = try await e.execute(ro, "SELECT * FROM \(qo) LIMIT 1", limit: 2)
         #expect(t1.rows.count == 1 && !t1.truncated)
+        if d == .postgres {
+            let f = try await e.execute(ro, "SELECT * FROM \(qo) ORDER BY id FETCH FIRST 1 ROWS ONLY", limit: 2)
+            #expect(f.rows.count == 1 && !f.truncated)
+            #expect(try await e.execute(ro, "SELECT * FROM \(qo) LIMIT ALL", limit: 5).rows.count == 3)
+        }
 
         // read-only refuses writes (guard), and the driver refuses multiple statements even when trusted
         for sql in ["DELETE FROM \(d.ident(orders))", "SELECT 1; DELETE FROM \(qo)", "UPDATE \(qo) SET note = 'x'"] {
