@@ -1,5 +1,8 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_call:   # release.yml runs these jobs first and gates every build/publish job on them
 jobs:
   python:
     runs-on: ubuntu-latest
