@@ -96,6 +96,9 @@ def render(cols, rows, fmt, width=60):
 
 # ---------------------------------------------------------------- execution
 
+_TARGET = ("driver", "host", "port", "socket", "user", "ssh")
+
+
 def resolve(conn):
     """conn: id/name (looked up in the store) or a dict (unsaved connection, may carry 'password')."""
     if isinstance(conn, dict):
@@ -104,7 +107,10 @@ def resolve(conn):
         pw = conn.get("password")
         if pw is None and conn.get("id"):
             try:
-                pw = store.password(store.get(conn["id"]))
+                saved = store.get(conn["id"])
+                # reuse the stored password only for the same target: never send it to a host the caller picked
+                if all(saved.get(k) == c.get(k) for k in _TARGET):
+                    pw = store.password(saved)
             except QueryError:
                 pass
         return c, pw

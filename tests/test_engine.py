@@ -320,6 +320,16 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(e.exception.code, 403)
         self.assertEqual(oct(os.stat(os.path.join(store.HOME, "ui-token")).st_mode & 0o777), "0o600")
 
+    def test_password_not_reused_for_other_host(self):
+        c = store.upsert({"name": "pwreuse", "driver": "mysql", "host": "db.example", "user": "u", "database": "d"}, "s3cret")
+        same = {k: c[k] for k in ("id", "name", "driver", "host", "user", "database")}
+        self.assertEqual(engine.resolve(same)[1], "s3cret")
+        for change in ({"host": "evil.example"}, {"port": 3307}, {"user": "root"}, {"socket": "/tmp/x.sock"},
+                       {"ssh": {"host": "jump"}}):
+            self.assertIsNone(engine.resolve({**same, **change})[1], change)
+        self.assertEqual(engine.resolve({**same, "host": "evil.example", "password": "typed"})[1], "typed")
+        store.delete(c["id"])
+
     def test_conn_save_test_delete(self):
         code, c = self.call("/api/conns/save", {"conn": {"name": "x", "driver": "sqlite", "path": os.path.join(TMP, "s.db")}, "password": None})
         self.assertEqual(code, 200)
