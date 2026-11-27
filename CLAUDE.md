@@ -138,7 +138,8 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
   `perl -e 'alarm 40; exec @ARGV' cmd`. `gh` is not installed.
 - Local servers (Homebrew): MariaDB 11.5 (socket `/tmp/mysql.sock`), PostgreSQL 15.3 (socket dir `/tmp`); user `admin`, socket auth, no password.
 - Fixture DB `rowbase_test` is dropped/recreated by tests — never use it manually. Scratch fixture `shop` (customers + orders, FK, NULL/'')
-  in `.scratch-home/shop.db` and DB `rowbase_scratch` (MariaDB/PG), connections "shop lite/my/pg". Promo demo: `.scratch-home/promo`, PG `rowbase_demo`.
+  in `.scratch-home/shop.db` and DB `rowbase_scratch` (MariaDB/PG), connections "shop lite/my/pg". Follow fixtures: PG `sku`/`sku_line` (varchar key `'00123'`),
+  `onec` (MariaDB `rowbase_onec`, 1C-style char(36) refs) + `CatalogBins` binary(16) ← `DocumentBinUse.Bin`. Promo demo: `.scratch-home/promo`, PG `rowbase_demo`.
 - `rowbase` MCP = this project's own server, registered user-scope (`dist/rowbase-macos-arm64 mcp`). Real connections `test`, `klium` are
   MySQL read-only with personal data: keep MCP read-only, never put their data in screenshots/docs. MCP servers load only at session start;
   terminal `claude` is not logged in → verify MCP by driving the command from `~/.claude.json` as a JSON-RPC client.
