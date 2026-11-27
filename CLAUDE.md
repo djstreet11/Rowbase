@@ -152,7 +152,8 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
 - RW write-confirmation must catch `WITH … DELETE` and `EXPLAIN ANALYZE <write>`; on RO connections those pass the guard and are stopped by the READ ONLY tx.
 - MySQL `KILL QUERY` makes SLEEP() return normally → success-after-cancel = cancelled.
 - JS `new URL()` rejects `mysql://user@/db?socket=…` → parse connection URLs manually, round-trip `options`.
-- `store.HOME` is read at import → tests must `import tests.test_engine` before any `rowbase` import, or they write to the real store.
+- `store.HOME` is read at import; `tests/__init__.py` sets the scratch env first. A running `rowbase ui` on the scratch store pools a
+  connection to `rowbase_test` → the tests' DROP DATABASE times out and PG tests *skip* silently: stop the UI before the suite.
 - SSH = system `ssh` subprocess (honours `~/.ssh/config`); tests use `tests/fixtures/fake_ssh.py` + `ROWBASE_SSH`.
 - Swift: `"\r\n"` is ONE Character → match CR/LF on `unicodeScalars`. macOS 26 SwiftUI: menu Pickers need `.fixedSize()`; wide ScrollView
   content → `[.vertical, .horizontal]` + `.defaultScrollAnchor(.topLeading)`.
