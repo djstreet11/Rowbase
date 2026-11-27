@@ -219,6 +219,14 @@ enum Fixture {
         #expect(try await e.execute(c, "SELECT inet_server_port()").rows[0][0] == "5432")
         let argv = try String(contentsOfFile: log, encoding: .utf8)
         #expect(argv.contains("-p 2222") && argv.contains("deploy@bastion.example") && argv.contains(":127.0.0.1:5432") && argv.contains("BatchMode=yes"))
+        // concurrent first use of one target spawns a single ssh
+        let race = SSHConfig(host: "race.example")
+        let ports = try await withThrowingTaskGroup(of: Int.self) { g in
+            for _ in 0..<5 { g.addTask { try await TunnelManager.shared.port(race, target: "127.0.0.1:5432") } }
+            return try await g.reduce(into: Set<Int>()) { $0.insert($1) }
+        }
+        let spawned = try String(contentsOfFile: log, encoding: .utf8).split(separator: "\n").filter { $0.contains("race.example") }.count
+        #expect(ports.count == 1 && spawned == 1, "ports \(ports), spawned \(spawned)")
         let bad = Connection(name: "bad", driver: "postgres", host: "db", ssh: SSHConfig(host: "fail.example"))
         await #expect(throws: RowbaseError.self) { try await e.execute(bad, "SELECT 1") }
         #expect(ConnectionURL.parse("mysql://u@db/app?ssh=deploy@bastion:2222")?.0.ssh == SSHConfig(host: "bastion", port: 2222, user: "deploy"))

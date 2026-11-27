@@ -386,6 +386,16 @@ class SSHTunnelTest(unittest.TestCase):
         self.assertIn(os.path.expanduser("~/.ssh/k"), argv)
         self.assertIn("BatchMode=yes", argv)
 
+    def test_concurrent_first_use_spawns_one_ssh(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from rowbase import tunnel
+        ssh = {"host": "race.example"}
+        with ThreadPoolExecutor(5) as ex:
+            ports = set(ex.map(lambda _: tunnel.open_tunnel(ssh, "127.0.0.1:5432"), range(5)))
+        with open(self.log) as f:
+            spawned = sum("race.example" in line for line in f)
+        self.assertEqual((len(ports), spawned), (1, 1))
+
     def test_tunnel_failure_is_reported(self):
         c = store.upsert({"name": "bad-ssh", "driver": "postgres", "host": "db", "ssh": {"host": "fail.example"}})
         with self.assertRaises(QueryError) as e:

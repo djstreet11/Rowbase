@@ -12,7 +12,7 @@ import time
 
 from .guard import QueryError
 
-_tunnels, _lock = {}, threading.Lock()
+_tunnels, _lock, _starting = {}, threading.Lock(), {}
 
 
 def _free_port():
@@ -41,31 +41,35 @@ def target_of(c, default_port):
 
 
 def open_tunnel(ssh, target, timeout=15):
-    """Start (or reuse) a tunnel; returns the local port."""
+    """Start (or reuse) a tunnel; returns the local port. Single-flight per target: concurrent first callers wait
+    for one ssh instead of each spawning an untracked one."""
     key = (tuple(sorted(ssh.items())), target)
     with _lock:
-        t = _tunnels.get(key)
-        if t and t["proc"].poll() is None:
-            return t["port"]
-    port = _free_port()
-    proc = subprocess.Popen(command(ssh, target, port), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                            stderr=subprocess.PIPE, start_new_session=True)
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if proc.poll() is not None:
-            err = proc.stderr.read().decode(errors="replace").strip()
-            raise QueryError(f"SSH tunnel failed: {err or f'ssh exited with {proc.returncode}'}")
-        try:
-            socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
-            break
-        except OSError:
-            time.sleep(0.1)
-    else:
-        proc.kill()
-        raise QueryError(f"SSH tunnel to {ssh['host']} timed out")
-    with _lock:
-        _tunnels[key] = {"proc": proc, "port": port}
-    return port
+        gate = _starting.setdefault(key, threading.Lock())
+    with gate:
+        with _lock:
+            t = _tunnels.get(key)
+            if t and t["proc"].poll() is None:
+                return t["port"]
+        port = _free_port()
+        proc = subprocess.Popen(command(ssh, target, port), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.PIPE, start_new_session=True)
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                err = proc.stderr.read().decode(errors="replace").strip()
+                raise QueryError(f"SSH tunnel failed: {err or f'ssh exited with {proc.returncode}'}")
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            proc.kill()
+            raise QueryError(f"SSH tunnel to {ssh['host']} timed out")
+        with _lock:
+            _tunnels[key] = {"proc": proc, "port": port}
+        return port
 
 
 def close_all():

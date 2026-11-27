@@ -5,6 +5,7 @@ import Foundation
 public actor TunnelManager {
     public static let shared = TunnelManager()
     private var tunnels: [String: (process: Process, port: Int)] = [:]
+    private var starting: [String: Task<Int, Error>] = [:]   // single-flight: the actor re-enters at each await
     private static let all = ProcessList()
 
     public static func command(_ ssh: SSHConfig, target: String, localPort: Int) -> [String] {
@@ -19,6 +20,14 @@ public actor TunnelManager {
     public func port(_ ssh: SSHConfig, target: String) async throws -> Int {
         let key = "\(ssh.label)|\(ssh.identityFile ?? "")|\(target)"
         if let t = tunnels[key], t.process.isRunning { return t.port }
+        if let pending = starting[key] { return try await pending.value }
+        let task = Task { try await spawn(ssh, target: target, key: key) }
+        starting[key] = task
+        defer { starting[key] = nil }
+        return try await task.value
+    }
+
+    private func spawn(_ ssh: SSHConfig, target: String, key: String) async throws -> Int {
         let port = try Self.freePort()
         let p = Process()
         let bin = ProcessInfo.processInfo.environment["ROWBASE_SSH"] ?? "/usr/bin/ssh"
