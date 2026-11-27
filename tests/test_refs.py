@@ -4,7 +4,7 @@ import os
 import sqlite3
 import unittest
 
-from tests.test_engine import MY_URL, PG_URL, TMP, recreate  # first: points ROWBASE_HOME / secrets at a temp dir
+from tests.test_engine import MY_URL, PG_URL, TMP, recreate
 
 from rowbase import engine, refs, store  # noqa: E402
 from rowbase.guard import QueryError  # noqa: E402

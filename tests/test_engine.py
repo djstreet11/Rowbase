@@ -6,17 +6,13 @@ SQLite always runs. Postgres/MySQL run when reachable; override with ROWBASE_TES
 import json
 import os
 import sqlite3
-import tempfile
 import threading
 import unittest
 import urllib.request
 
-TMP = tempfile.mkdtemp(prefix="rowbase-test-")
-os.environ["ROWBASE_HOME"] = TMP
-os.environ["ROWBASE_SECRETS"] = "file"
-
-from rowbase import engine, server, store  # noqa: E402  (env must be set before import)
-from rowbase.guard import QueryError  # noqa: E402
+from tests import TMP  # tests/__init__.py points ROWBASE_HOME / secrets at a temp dir before any rowbase import
+from rowbase import engine, server, store
+from rowbase.guard import QueryError
 
 PG_URL = os.environ.get("ROWBASE_TEST_PG", "postgres://@/rowbase_test?socket=/tmp")
 MY_URL = os.environ.get("ROWBASE_TEST_MYSQL", "mysql://@/rowbase_test?socket=/tmp/mysql.sock")

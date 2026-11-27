@@ -1,4 +1,3 @@
-import tests.test_engine  # noqa: F401  (sets ROWBASE_HOME/SECRETS before any rowbase import)
 import hashlib, io, json, os, sys, tempfile, threading, unittest
 from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
