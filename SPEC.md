@@ -75,8 +75,8 @@ console results wrapped as `SELECT * FROM (<sql>) AS rb_f WHERE …`) and the **
 joins, columns/aggregates with implicit GROUP BY, conditions, sort, limit, live SQL, "Edit as SQL").
 
 ### 2.6 Known gaps
-- Web UI and MCP have no query cancel; MySQL has no TLS options in the Python track (the native app supports `ssl-mode`);
-  SSH is key/agent only. Results are fully buffered by the drivers (no streaming).
+- Web UI and MCP have no query cancel; no TLS picker in the connection forms (options only via URL); PostgreSQL defaults to
+  `disable`, not libpq's `prefer`. SSH is key/agent only. Results are fully buffered by the drivers (no streaming).
 - Web: client-side sort sorts only the current page; grid not virtualized (slow >5k rows).
 - No i18n yet (English only). Layout not adapted to very narrow windows (<700px): fixed 270px sidebar.
 
@@ -161,6 +161,11 @@ Deferred; keep contracts (§5) portable.
 }]}
 ```
 - Secrets: keychain service `rowbase`, account = `id`.
+- TLS (`drivers.tls`, `TLS.swift`, pinned by `tests/tls_vectors.json`): MySQL `options.ssl-mode` (or `sslmode`) DISABLED / PREFERRED
+  (default) / REQUIRED / VERIFY_CA / VERIFY_IDENTITY, CA `ssl-ca` (or `sslrootcert`); PostgreSQL `sslmode` disable (default) / allow / prefer /
+  require / verify-ca / verify-full, CA `sslrootcert`. prefer falls back to plain text, require encrypts without verifying, verify-ca checks
+  the chain, verify-full also the host name; unknown values are an error; a unix socket never uses TLS. Native MySQL checks `Ssl_cipher`
+  after connect because MySQLNIO silently stays in plain text.
 - SSH: tunnels through the system `ssh` (`-N -L 127.0.0.1:<free>:<target>`, BatchMode, key/agent); URL form `?ssh=user@host:port`.
 - History JSONL: `{"ts","conn"(id),"connName","sql","source","rows"|"error","elapsed","affected"?}`.
 - Guard: same allow-lists/forbidden patterns; `tests/test_guard.py` vectors are the conformance suite.

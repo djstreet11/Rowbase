@@ -1,0 +1,27 @@
+{
+ "_comment": "TLS option names → (mode, ca). Shared by tests/test_engine.py (TLSTest) and native/Tests/RowbaseCoreTests/TLSTests.swift; rowbase/drivers.py tls() is the reference. expect null = rejected (unknown mode).",
+ "cases": [
+  {"driver": "mysql", "options": {}, "expect": ["prefer", null]},
+  {"driver": "mysql", "options": {"ssl-mode": "DISABLED"}, "expect": ["disable", null]},
+  {"driver": "mysql", "options": {"sslmode": "disable"}, "expect": ["disable", null]},
+  {"driver": "mysql", "options": {"ssl-mode": "PREFERRED"}, "expect": ["prefer", null]},
+  {"driver": "mysql", "options": {"ssl-mode": "REQUIRED"}, "expect": ["require", null]},
+  {"driver": "mysql", "options": {"sslmode": "require"}, "expect": ["require", null]},
+  {"driver": "mysql", "options": {"ssl-mode": "VERIFY_CA", "ssl-ca": "/etc/ca.pem"}, "expect": ["verify-ca", "/etc/ca.pem"]},
+  {"driver": "mysql", "options": {"ssl-mode": "VERIFY_IDENTITY"}, "expect": ["verify-full", null]},
+  {"driver": "mysql", "options": {"sslmode": "verify-full", "sslrootcert": "/ca.pem"}, "expect": ["verify-full", "/ca.pem"]},
+  {"driver": "mysql", "options": {"ssl-mode": "REQUIRED", "sslmode": "disable"}, "expect": ["require", null]},
+  {"driver": "mysql", "options": {"ssl-mode": "REQUIRED"}, "socket": "/tmp/mysql.sock", "expect": ["disable", null]},
+  {"driver": "mysql", "options": {"ssl-mode": "sometimes"}, "expect": null},
+  {"driver": "postgres", "options": {}, "expect": ["disable", null]},
+  {"driver": "postgres", "options": {"sslmode": "allow"}, "expect": ["prefer", null]},
+  {"driver": "postgres", "options": {"sslmode": "prefer"}, "expect": ["prefer", null]},
+  {"driver": "postgres", "options": {"sslmode": "require"}, "expect": ["require", null]},
+  {"driver": "postgres", "options": {"sslmode": "verify-ca", "sslrootcert": "/ca.pem"}, "expect": ["verify-ca", "/ca.pem"]},
+  {"driver": "postgres", "options": {"sslmode": "VERIFY-FULL"}, "expect": ["verify-full", null]},
+  {"driver": "postgres", "options": {"ssl-mode": "REQUIRED"}, "expect": ["disable", null]},
+  {"driver": "postgres", "options": {"sslmode": "require"}, "socket": "/tmp", "expect": ["disable", null]},
+  {"driver": "postgres", "options": {"sslmode": "required"}, "expect": null},
+  {"driver": "sqlite", "options": {"sslmode": "require"}, "expect": ["disable", null]}
+ ]
+}

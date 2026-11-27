@@ -488,3 +488,42 @@ class EditTest(unittest.TestCase):
 
     def test_mysql(self):
         self.run_on("mysql", "orders")
+
+
+class TLSTest(unittest.TestCase):
+    """TLS option parsing (shared vectors) and the PostgreSQL TLS paths against the local server over TCP (TLS off)."""
+
+    def test_vectors(self):
+        from rowbase import drivers
+        with open(os.path.join(os.path.dirname(__file__), "tls_vectors.json")) as f:
+            for v in json.load(f)["cases"]:
+                c = {"driver": v["driver"], "options": v["options"], "socket": v.get("socket")}
+                if v["expect"] is None:
+                    with self.assertRaises(QueryError, msg=v):
+                        drivers.tls(c)
+                else:
+                    self.assertEqual(list(drivers.tls(c)), v["expect"], v)
+
+    def test_mysql_kwargs(self):
+        import ssl
+        from rowbase.drivers import MySQL
+        self.assertEqual(MySQL.tls_kwargs("disable", None), {"ssl_disabled": True})
+        self.assertEqual(MySQL.tls_kwargs("prefer", None), {})          # PyMySQL: TLS when the server offers it
+        req, ca, full = (MySQL.tls_kwargs(m, None)["ssl"] for m in ("require", "verify-ca", "verify-full"))
+        self.assertEqual((req.verify_mode, req.check_hostname), (ssl.CERT_NONE, False))
+        self.assertEqual((ca.verify_mode, ca.check_hostname), (ssl.CERT_REQUIRED, False))
+        self.assertEqual((full.verify_mode, full.check_hostname), (ssl.CERT_REQUIRED, True))
+
+    def test_postgres_tcp(self):
+        from rowbase import drivers
+        pg = drivers.get("postgres")
+        c = lambda mode: {"driver": "postgres", "host": "127.0.0.1", "port": 5432, "database": "postgres", "user": _user(),
+                          "options": {"sslmode": mode}}
+        try:
+            pg.connect(c("disable"), None, 10).conn.close()
+        except Exception as e:
+            raise unittest.SkipTest(f"Postgres over TCP not available: {e}")
+        pg.connect(c("prefer"), None, 10).conn.close()      # server without TLS → plain fallback
+        with self.assertRaises(Exception) as e:
+            pg.connect(c("require"), None, 10)
+        self.assertIn("ssl", str(e.exception).lower())

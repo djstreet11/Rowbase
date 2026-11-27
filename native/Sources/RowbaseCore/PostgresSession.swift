@@ -20,18 +20,12 @@ final class PostgresSession: DBSession, @unchecked Sendable {
                 ? sock : (sock as NSString).appendingPathComponent(".s.PGSQL.\(c.port ?? 5432)")
             cfg = .init(unixSocketPath: path, username: user, password: password, database: c.database)
         } else {
+            let (mode, ca) = try TLS.parse(c)
             let tls: PostgresConnection.Configuration.TLS
-            switch c.options?["sslmode"] ?? "disable" {
-            case "require", "verify-ca", "verify-full":
-                var tc = TLSConfiguration.makeClientConfiguration()
-                if c.options?["sslmode"] == "require" { tc.certificateVerification = .none }
-                tls = .require(try NIOSSLContext(configuration: tc))
-            case "prefer", "allow":
-                var tc = TLSConfiguration.makeClientConfiguration()
-                tc.certificateVerification = .none
-                tls = .prefer(try NIOSSLContext(configuration: tc))
-            default: tls = .disable
-            }
+            if let tc = TLS.configuration(mode, ca: ca) {
+                let ctx = try NIOSSLContext(configuration: tc)
+                tls = mode == .prefer ? .prefer(ctx) : .require(ctx)
+            } else { tls = .disable }
             cfg = .init(host: c.host ?? "127.0.0.1", port: c.port ?? 5432, username: user, password: password, database: c.database, tls: tls)
         }
         cfg.options.connectTimeout = .seconds(10)

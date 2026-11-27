@@ -14,19 +14,26 @@ final class MySQLSession: DBSession, @unchecked Sendable {
 
     init(_ c: Connection, password: String?) async throws {
         let el = MultiThreadedEventLoopGroup.singleton.next()
+        var mode = TLS.Mode.disable
         do {
             let addr = try c.socket.map { try SocketAddress(unixDomainSocketPath: $0) }
                 ?? SocketAddress.makeAddressResolvingHost(c.host ?? "127.0.0.1", port: c.port ?? 3306)
-            var tls: TLSConfiguration?
-            if let mode = c.options?["ssl-mode"] ?? c.options?["sslmode"], !["disable", "disabled"].contains(mode.lowercased()) {
-                var t = TLSConfiguration.makeClientConfiguration()
-                if !mode.lowercased().hasPrefix("verify") { t.certificateVerification = .none }
-                tls = t
-            }
+            let tls = try TLS.parse(c)
+            mode = tls.mode
             conn = try await MySQLConnection.connect(to: addr, username: c.user ?? NSUserName(), database: c.database ?? "",
-                                                     password: password, tlsConfiguration: tls, on: el).get()
+                                                     password: password, tlsConfiguration: TLS.configuration(tls.mode, ca: tls.ca), on: el).get()
+        } catch let e as RowbaseError {
+            throw e
         } catch {
             throw RowbaseError("Connection error: \(Self.message(error))")
+        }
+        if mode != .disable && mode != .prefer {
+            // MySQLNIO silently stays in plain text when the server does not offer TLS: enforce REQUIRED and stricter here.
+            let cipher = try? await conn.simpleQuery("SHOW SESSION STATUS LIKE 'Ssl_cipher'").get().first?.column("Value")?.string
+            if cipher?.isEmpty ?? true {
+                try? await conn.close().get()
+                throw RowbaseError("Connection error: TLS is required (ssl-mode=\(mode.rawValue)) but the server does not support it")
+            }
         }
         connectionID = try? await conn.simpleQuery("SELECT CONNECTION_ID()").get().first?.column("CONNECTION_ID()")?.string
         let version = try? await conn.simpleQuery("SELECT VERSION()").get().first?.column("VERSION()")?.string
