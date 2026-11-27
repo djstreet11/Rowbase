@@ -163,6 +163,25 @@ def t_search_schema(a):
     return toon.table("matches", ["table", "column", "type"], res["rows"]) + ("\ntruncated: true" if res["truncated"] else "")
 
 
+def _log(tool, c, a, sql, **extra):
+    """One history entry per executed statement (source "mcp:<tool>"); a failing write never fails the tool."""
+    try:
+        store.history_add({"conn": c["id"], "connName": c["name"], "sql": sql, "source": "mcp:" + tool,
+                           **({"db": a["database"]} if a.get("database") else {}), **extra})
+    except OSError as e:
+        print(f"rowbase mcp: history not written: {e}", file=sys.stderr)
+
+
+def _exec(tool, c, a, sql, **kw):
+    try:
+        res = engine.execute(c, sql, **kw)
+    except QueryError as e:
+        _log(tool, c, a, sql, error=str(e))
+        raise
+    _log(tool, c, a, sql, rows=len(res["rows"]), elapsed=round(res["elapsed"], 3))
+    return res
+
+
 def _limit(a, default):
     return max(1, min(int(a.get("limit") or default), _settings()["maxRows"]))
 
@@ -170,7 +189,7 @@ def _limit(a, default):
 def t_query(a):
     cfg = _settings()
     c = _conn(a["connection"], a.get("database"))
-    res = engine.execute(c, a["sql"], limit=_limit(a, 100), timeout=cfg["timeout"], pooled=True)
+    res = _exec("query", c, a, a["sql"], limit=_limit(a, 100), timeout=cfg["timeout"], pooled=True)
     return _result(res, a.get("format") or cfg["format"])
 
 
@@ -178,15 +197,15 @@ def t_sample(a):
     c = _conn(a["connection"], a.get("database"))
     q = engine.dialect(c).ident(a["table"])
     sql = f"SELECT * FROM {q}" + (f" WHERE {a['where']}" if a.get("where") else "")
-    res = engine.execute(c, sql, limit=_limit(a, 20), timeout=_settings()["timeout"], pooled=True)
+    res = _exec("sample", c, a, sql, limit=_limit(a, 20), timeout=_settings()["timeout"], pooled=True)
     return _result(res, a.get("format") or _settings()["format"])
 
 
 def t_count(a):
     c = _conn(a["connection"], a.get("database"))
     q = engine.dialect(c).ident(a["table"])
-    res = engine.execute(c, f"SELECT COUNT(*) FROM {q}" + (f" WHERE {a['where']}" if a.get("where") else ""),
-                         limit=1, timeout=_settings()["timeout"], pooled=True)
+    res = _exec("count", c, a, f"SELECT COUNT(*) FROM {q}" + (f" WHERE {a['where']}" if a.get("where") else ""),
+                limit=1, timeout=_settings()["timeout"], pooled=True)
     return f"count: {res['rows'][0][0]}"
 
 
@@ -194,7 +213,7 @@ def t_explain(a):
     c = _conn(a["connection"], a.get("database"))
     drv = engine.dialect(c)
     prefix = {"sqlite": "EXPLAIN QUERY PLAN "}.get(drv.name, "EXPLAIN ANALYZE " if a.get("analyze") else "EXPLAIN ")
-    res = engine.execute(c, prefix + a["sql"], limit=500, timeout=_settings()["timeout"], pooled=True)
+    res = _exec("explain", c, a, prefix + a["sql"], limit=500, timeout=_settings()["timeout"], pooled=True)
     hint = {"mysql": "type=ALL means full table scan", "postgres": "Seq Scan means full table scan"}.get(drv.name, "")
     return _result(res, "toon", {"hint": hint} if hint else None)
 
@@ -214,6 +233,9 @@ def t_apply_changes(a):
     c = _conn(a["connection"], a.get("database"), write=True)
     dry = a.get("dry_run", True)
     r = edit.apply(c, a["table"], a.get("changes") or [], dry_run=dry)
+    if not dry:
+        for i, sql in enumerate(r["statements"]):
+            _log("apply_changes", c, a, sql, **({"affected": r["affected"][i]} if i < len(r["affected"]) else {}))
     return toon.encode({"dry_run": dry, "statements": r["statements"], "affected": r.get("affected") or []}) + \
         ("\nnext: review the SQL with the user, then call again with dry_run=false" if dry else "")
 

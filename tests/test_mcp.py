@@ -103,6 +103,31 @@ class MCPTest(unittest.TestCase):
             self.assertTrue(r["result"].get("isError"), r)
         self.assertEqual(self.text(check), "count: 2")  # explain on SQLite only plans; nothing was deleted
 
+    def test_calls_recorded_in_history(self):
+        path = os.path.join(self.home, "history.jsonl")
+        if os.path.exists(path):
+            os.remove(path)
+        ch = [{"op": "update", "key": {"id": "1"}, "set": {"note": "paid"}}]
+        self.session([
+            self.call("query", connection="shop", sql="SELECT 1"),
+            self.call("query", connection="shop", sql="DELETE FROM invoices"),
+            self.call("sample", connection="shop", table="invoices"),
+            self.call("count", connection="shop", table="invoices"),
+            self.call("explain", connection="shop", sql="SELECT * FROM invoices"),
+            self.call("describe", connection="shop", table="invoices"),          # catalog read: not a user statement
+            self.call("apply_changes", connection="shop", table="invoices", changes=ch),  # dry run: nothing executed
+            self.call("apply_changes", connection="shop", table="invoices", changes=ch, dry_run=False)],
+            settings={"allowWrites": True})
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        with open(path) as f:
+            h = [json.loads(l) for l in f]
+        self.assertEqual([e["source"] for e in h], ["mcp:query", "mcp:query", "mcp:sample", "mcp:count", "mcp:explain", "mcp:apply_changes"])
+        self.assertEqual({e["connName"] for e in h}, {"shop"})
+        self.assertEqual(h[0]["rows"], 1)
+        self.assertIn("error", h[1])
+        self.assertTrue(h[4]["sql"].startswith("EXPLAIN QUERY PLAN "))
+        self.assertTrue(h[5]["sql"].startswith("UPDATE ") and h[5]["affected"] == 1)
+
     def test_guide_resources_prompts_minimal(self):
         tools, guide, res, prompt = self.session([
             {"method": "tools/list"}, {"method": "resources/read", "params": {"uri": "rowbase://guide"}},

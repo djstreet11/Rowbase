@@ -254,6 +254,20 @@ class StoreTest(unittest.TestCase):
         with self.assertRaises(QueryError):
             store.get("Tmp")
 
+    def test_history_trim(self):
+        saved = store.HISTORY, store.HISTORY_MAX_BYTES, store.HISTORY_KEEP
+        store.HISTORY, store.HISTORY_MAX_BYTES, store.HISTORY_KEEP = os.path.join(TMP, "hist-trim.jsonl"), 600, 3
+        try:
+            for i in range(20):
+                store.history_add({"conn": "a" if i % 2 else "b", "sql": f"SELECT {i}"})
+            self.assertEqual(os.stat(store.HISTORY).st_mode & 0o777, 0o600)
+            self.assertLessEqual(os.path.getsize(store.HISTORY), 600)
+            self.assertEqual(store.history_read(10)[0]["sql"], "SELECT 19")
+            self.assertEqual([h["sql"] for h in store.history_read(10, "a")][0], "SELECT 19")
+            self.assertFalse([f for f in os.listdir(TMP) if f.startswith("hist-trim") and f.endswith(".tmp")])
+        finally:
+            store.HISTORY, store.HISTORY_MAX_BYTES, store.HISTORY_KEEP = saved
+
 
 class ServerTest(unittest.TestCase):
     @classmethod

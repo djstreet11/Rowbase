@@ -21,6 +21,8 @@ claude mcp add rowbase -- /path/to/rowbase mcp                       # Claude Co
   changes by primary key, `dry_run=true` first (shows SQL), then one atomic transaction. `query`, `sample`, `count`
   and `explain` always run read-only, even with writes allowed.
 - **Exposure**: choose which connections MCP can see. Passwords never leave the OS keychain.
+- **Audit**: every statement run by `query`, `sample`, `count`, `explain` and applied `apply_changes` (not dry runs or
+  catalog reads) lands in the shared history with source `mcp:<tool>`, so the History panel shows what the agent ran.
 
 ## Tools
 | Tool | Purpose |

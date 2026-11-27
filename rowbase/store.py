@@ -4,9 +4,11 @@
 (service "rowbase", account = connection id) via `keyring`, or in secrets.json (0600) when no keychain
 is available or ROWBASE_SECRETS=file. ROWBASE_PASSWORD_<NAME> env vars override both (CI/agents).
 """
+import datetime
 import json
 import os
 import re
+import threading
 import uuid
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -239,3 +241,49 @@ def save_settings(data):
         json.dump(cur, f, ensure_ascii=False, indent=2)
     os.replace(tmp, SETTINGS)
     return cur
+
+
+# ---------------------------------------------------------------- history (web UI and MCP server)
+
+HISTORY_MAX_BYTES, HISTORY_KEEP = 2_000_000, 2000
+_hist_lock = threading.Lock()
+
+
+def history_add(entry):
+    """Append one JSONL entry. The UI and every MCP server process write here: one O_APPEND write per line (0600);
+    the trim to the last HISTORY_KEEP entries goes through a temp file + os.replace."""
+    data = (json.dumps({"ts": datetime.datetime.now().isoformat(timespec="seconds"), **entry}, ensure_ascii=False) + "\n").encode()
+    with _hist_lock:
+        _ensure_home()
+        fd = os.open(HISTORY, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        try:
+            while data:
+                data = data[os.write(fd, data):]
+        finally:
+            os.close(fd)
+        if os.path.getsize(HISTORY) > HISTORY_MAX_BYTES:
+            with open(HISTORY, encoding="utf-8") as f:
+                lines = f.readlines()[-HISTORY_KEEP:]
+            tmp = f"{HISTORY}.{os.getpid()}.tmp"
+            with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+                f.writelines(lines)
+            os.replace(tmp, HISTORY)
+
+
+def history_read(limit, conn=None):
+    """Newest first; `conn` filters by connection id."""
+    if not os.path.exists(HISTORY):
+        return []
+    out = []
+    with open(HISTORY, encoding="utf-8") as f:
+        lines = f.readlines()
+    for line in reversed(lines):
+        try:
+            h = json.loads(line)
+        except ValueError:
+            continue
+        if not conn or h.get("conn") == conn:
+            out.append(h)
+            if len(out) >= limit:
+                break
+    return out

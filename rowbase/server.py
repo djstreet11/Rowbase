@@ -5,7 +5,6 @@ API requests must carry `X-Rowbase: 1` (blocks cross-site requests), a localhost
 and the UI token (blocks other local users/processes): the opened URL carries `?t=<token>`, exchanged for an HttpOnly
 SameSite=Strict cookie. The token lives in $ROWBASE_HOME/ui-token (0600) so restarts and self-updates keep the session.
 """
-import datetime
 import hmac
 import json
 import os
@@ -83,35 +82,7 @@ def drop_cache(conn_id=None):
 
 # ---------------------------------------------------------------- history
 
-def history_add(entry):
-    entry = {"ts": datetime.datetime.now().isoformat(timespec="seconds"), **entry}
-    with _lock:
-        os.makedirs(store.HOME, mode=0o700, exist_ok=True)
-        with open(store.HISTORY, "a", encoding="utf-8") as f:
-            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-        if os.path.getsize(store.HISTORY) > 2_000_000:  # keep the file small: last 2000 entries
-            with open(store.HISTORY, encoding="utf-8") as f:
-                lines = f.readlines()[-2000:]
-            with open(store.HISTORY, "w", encoding="utf-8") as f:
-                f.writelines(lines)
-
-
-def history_read(limit, conn=None):
-    if not os.path.exists(store.HISTORY):
-        return []
-    out = []
-    with open(store.HISTORY, encoding="utf-8") as f:
-        lines = f.readlines()
-    for line in reversed(lines):
-        try:
-            h = json.loads(line)
-        except ValueError:
-            continue
-        if not conn or h.get("conn") == conn:
-            out.append(h)
-            if len(out) >= limit:
-                break
-    return out
+history_add, history_read = store.history_add, store.history_read
 
 
 # ---------------------------------------------------------------- API

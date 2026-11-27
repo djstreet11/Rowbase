@@ -60,7 +60,8 @@ GET `/api/conns`, `/api/tables?conn`, `/api/table?conn&name` → `{name, quoted,
 POST `/api/build` (`{conn, table, filters}` → `{where}` · `{conn, query}` → `{sql}`), `/api/values` (`{conn, table, column,
 where, search, limit}` → `{values[[v, count]], truncated}`), `/api/query`, `/api/conns/save`, `/api/conns/delete`, `/api/conns/test`, `/api/refresh`, `/api/update` (one-file
 binary: swap + re-exec on the same port).
-History: `~/.config/rowbase/history.jsonl` (last 2000 entries).
+History: `~/.config/rowbase/history.jsonl` (0600, last 2000 entries; `store.history_add`). Sources: `''`/`count`/`export:<fmt>`/`edit`
+(web), `mcp:<tool>` (MCP `query`/`sample`/`count`/`explain`/applied `apply_changes`).
 
 ### 2.5 Web UI features
 Connection manager (modal: URL paste, test, RO toggle, env/color/group), connection switcher with RO/RW badge and prod
