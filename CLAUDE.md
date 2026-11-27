@@ -124,7 +124,7 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
   Cross-track behaviour is pinned by shared JSON vectors — use that for new shared formats.
 - Secrets: never in `connections.json`/history/logs. Keychain service `rowbase`, account = conn id.
 - Contracts (SPEC §5) are shared with the native app: change deliberately and update SPEC. A behaviour in both tracks without a
-  shared vector is a bug waiting to happen (unpinned today: history entry shape, connection-URL parsing, TLS option names).
+  shared vector is a bug waiting to happen (unpinned today: history entry shape, connection-URL parsing).
 - Frontend `rowbase/static/`: zero deps, no frameworks/CDNs, `esc()` every interpolated value. Python: stdlib-first.
 - Style: compact, dense, small helpers, comments only for a non-obvious "why".
 - Git: branch `main`, remote `origin` = github.com/djstreet11/Rowbase (public). Logical commits with body + `Co-Authored-By`. Don't push unless asked.
@@ -152,6 +152,8 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
 - MySQL backslash escapes make `'a\'; DELETE …'` one literal — guard tests must be dialect-correct. MariaDB has no EXPLAIN ANALYZE → `ANALYZE <stmt>`.
 - RW write-confirmation must catch `WITH … DELETE` and `EXPLAIN ANALYZE <write>`; on RO connections those pass the guard and are stopped by the READ ONLY tx.
 - MySQL `KILL QUERY` makes SLEEP() return normally → success-after-cancel = cancelled.
+- TLS: PyMySQL is PREFERRED unless given `ssl_disabled`/an SSLContext; MySQLNIO silently skips TLS when the server lacks it.
+  Local MariaDB has TLS (self-signed), PG has it off; MySQL TCP needs a password user → Swift live test reads `ROWBASE_TEST_MYSQL_TLS`.
 - JS `new URL()` rejects `mysql://user@/db?socket=…` → parse connection URLs manually, round-trip `options`.
 - `store.HOME` is read at import; `tests/__init__.py` sets the scratch env first. A running `rowbase ui` on the scratch store pools a
   connection to `rowbase_test` → the tests' DROP DATABASE times out and PG tests *skip* silently: stop the UI before the suite.
