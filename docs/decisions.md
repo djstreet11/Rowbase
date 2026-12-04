@@ -2,6 +2,14 @@
 
 Newest on top. Format: Context | Decision | Alternatives | Consequences.
 
+## 2026-12-04 — Streaming results (Python): driver cursors + spooled export
+Context: task 12, 1 M-row export peaked at 735 MB (PG) / 565 MB (MySQL). | Decision: `engine.execute` fetches in `BATCH` rows and formats
+as it goes; SELECT (no `INTO`) streams via MySQL `SSCursor` / PG `DECLARE rb_stream CURSOR` (both via Parse, single-statement rule kept);
+a truncated RO MySQL stream drops the connection instead of draining. Export renders through `export.Writer` into an 8 MB
+`SpooledTemporaryFile`, then sends with `Content-Length`. | Alternatives: chunked/close-delimited response (rejected — the truncation
+header must precede the body and the UI buffers to a Blob anyway); `SELECT * FROM (<stmt>) LIMIT` wrap (rejected — breaks ORDER BY/
+locking clauses, still buffers up to the cap). | Consequences: peak RSS 50 / 46 MB; PG export ~17% slower (FETCH round trips).
+
 ## 2026-11-21 — Agent knowledge files moved into CLAUDE.md (supersedes 2026-10-03 entry)
 Context: user installed shared Working Rules (CLAUDE.md) + `worker` subagent. | Decision: CLAUDE.md = Working Rules + project facts;
 AGENTS.md only `@CLAUDE.md` for Amp; `docs/progress.md` holds current state. | Alternatives: keep AGENTS.md canonical (rejected — rules require
