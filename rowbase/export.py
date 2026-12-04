@@ -14,24 +14,63 @@ def _s(v):
 
 
 def render(cols, rows, fmt, table=None, drv=None):
-    if fmt == "csv":
-        def cell(v):
-            s = _s(v)
-            return '"' + s.replace('"', '""') + '"' if any(ch in s for ch in ',"\r\n') else s
-        return "".join(",".join(cell(v) for v in r) + "\r\n" for r in [cols, *rows])
-    if fmt == "tsv":
-        clean = lambda v: _s(v).replace("\t", " ").replace("\r", " ").replace("\n", " ")
-        return "\n".join("\t".join(clean(v) for v in r) for r in [cols, *rows]) + "\n"
-    if fmt == "json":
-        return json.dumps([dict(zip(cols, r)) for r in rows], ensure_ascii=False, indent=2) + "\n"
-    if fmt == "md":
-        clean = lambda v: "NULL" if v is None else str(v).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
-        out = ["| " + " | ".join(clean(c) for c in cols) + " |", "|" + "|".join("---" for _ in cols) + "|"]
-        return "\n".join(out + ["| " + " | ".join(clean(v) for v in r) + " |" for r in rows]) + "\n"
-    if fmt == "sql":
-        if not table or not drv:
+    w = Writer(cols, fmt, table, drv)
+    return w.head() + w.rows(rows) + w.tail()
+
+
+class Writer:
+    """Streaming form of render(): head() + rows(batch)… + tail() is byte-identical to render() over all rows."""
+
+    def __init__(self, cols, fmt, table=None, drv=None):
+        if fmt not in FORMATS:
+            raise ValueError(f"Unknown export format '{fmt}' (use {', '.join(FORMATS)})")
+        if fmt == "sql" and (not table or not drv):
             raise ValueError("SQL export needs a table name")
-        col = drv.ident if drv.name != "postgres" else (lambda n: '"' + n.replace('"', '""') + '"')
-        head = f"INSERT INTO {drv.ident(table)} (" + ", ".join(col(c) for c in cols) + ") VALUES ("
-        return "".join(head + ", ".join("NULL" if v is None else drv.lit(str(v)) for v in r) + ");\n" for r in rows)
-    raise ValueError(f"Unknown export format '{fmt}' (use {', '.join(FORMATS)})")
+        self.cols, self.fmt, self.table, self.drv, self.n = cols, fmt, table, drv, 0
+
+    def head(self):
+        f, cols = self.fmt, self.cols
+        if f == "csv":
+            return self.rows([cols], count=False)
+        if f == "tsv":
+            return self.rows([cols], count=False)
+        if f == "md":
+            return "| " + " | ".join(self._md(c) for c in cols) + " |\n|" + "|".join("---" for _ in cols) + "|\n"
+        if f == "json":
+            return "["
+        return ""
+
+    def rows(self, rows, count=True):
+        f, out = self.fmt, ""
+        if f == "csv":
+            out = "".join(",".join(_csv(v) for v in r) + "\r\n" for r in rows)
+        elif f == "tsv":
+            out = "".join("\t".join(_s(v).replace("\t", " ").replace("\r", " ").replace("\n", " ") for v in r) + "\n" for r in rows)
+        elif f == "md":
+            out = "".join("| " + " | ".join(self._md(v) for v in r) + " |\n" for r in rows)
+        elif f == "json":
+            parts = []
+            for i, r in enumerate(rows):
+                obj = json.dumps(dict(zip(self.cols, r)), ensure_ascii=False, indent=2).replace("\n", "\n  ")
+                parts.append(("," if self.n + i else "") + "\n  " + obj)
+            out = "".join(parts)
+        elif f == "sql":
+            drv = self.drv
+            col = drv.ident if drv.name != "postgres" else (lambda n: '"' + n.replace('"', '""') + '"')
+            head = f"INSERT INTO {drv.ident(self.table)} (" + ", ".join(col(c) for c in self.cols) + ") VALUES ("
+            out = "".join(head + ", ".join("NULL" if v is None else drv.lit(str(v)) for v in r) + ");\n" for r in rows)
+        if count:
+            self.n += len(rows)
+        return out
+
+    def tail(self):
+        return ("\n]\n" if self.n else "]\n") if self.fmt == "json" else ""
+
+    @staticmethod
+    def _md(v):
+        return "NULL" if v is None else str(v).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+
+
+def _csv(v):
+    s = _s(v)
+    return '"' + s.replace('"', '""') + '"' if any(ch in s for ch in ',"\r\n') else s

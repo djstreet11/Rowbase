@@ -101,6 +101,28 @@ class Base:
         self.assertEqual(len(r["rows"]), 1)
         self.assertFalse(r["truncated"])
 
+    def test_streaming_batches_and_pool_reuse(self):
+        o = self.orders
+        sql = f"SELECT a.id, b.id, c.id, d.id FROM {o} a, {o} b, {o} c, {o} d LIMIT 100"  # 81 rows, own LIMIT → fetch_cap
+        saved, engine.BATCH = engine.BATCH, 7
+        try:
+            for _ in range(2):  # truncated stream, then the pooled connection must still work
+                r = engine.execute(self.ro, sql, pooled=True, fetch_cap=20)
+                self.assertEqual((len(r["rows"]), r["truncated"], r["count"]), (20, True, 20))
+                self.assertEqual(engine.execute(self.ro, "SELECT COUNT(*) FROM users", pooled=True)["rows"], [[2]])
+            got = []
+            r = engine.execute(self.rw, sql, pooled=True, fetch_cap=1000, sink=lambda cols, rows: got.append((cols, len(rows))))
+            self.assertEqual((r["rows"], r["truncated"], r["count"]), ([], False, 81))
+            self.assertEqual([n for _, n in got], [7] * 11 + [4])
+            self.assertEqual(len(got[0][0]), 4)
+        finally:
+            engine.BATCH = saved
+        r = engine.execute(self.ro, f"SELECT id, note FROM {o} WHERE 1 = 0", pooled=True)
+        self.assertEqual((r["cols"], r["rows"]), (["id", "note"], []))
+        with self.assertRaises(QueryError):  # the streaming path keeps the driver's single-statement rule on RW too
+            engine.execute(self.rw, "SELECT 1; DELETE FROM users")
+        self.assertEqual(engine.execute(self.ro, "SELECT COUNT(*) FROM users")["rows"][0][0], 2)
+
     def test_own_limit_clauses(self):
         o = self.orders
         if self.driver == "postgres":
@@ -335,12 +357,20 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((code, r["values"], r["truncated"]), (200, [["a", 1]], False))
         self.assertEqual(self.call("/api/build", {"conn": self.cid, "query": {"from": {}}})[0], 400)
 
-    def test_export(self):
+    def export(self, sql, fmt="csv", **kw):
         req = urllib.request.Request(self.url + "/api/export", headers={"X-Rowbase": "1", "X-Rowbase-Token": server.ui_token()},
-                                     data=json.dumps({"conn": self.cid, "sql": "SELECT * FROM t", "format": "csv", "table": "t"}).encode())
+                                     data=json.dumps({"conn": self.cid, "sql": sql, "format": fmt, "table": "t", **kw}).encode())
         with urllib.request.urlopen(req) as r:
-            self.assertEqual(r.headers["Content-Disposition"], 'attachment; filename="t.csv"')
-            self.assertEqual(r.read().decode(), "id,v\r\n1,a\r\n")
+            return r.headers, r.read().decode()
+
+    def test_export(self):
+        h, body = self.export("SELECT * FROM t")
+        self.assertEqual(h["Content-Disposition"], 'attachment; filename="t.csv"')
+        self.assertEqual((body, h["X-Rowbase-Rows-Truncated"], h["Content-Length"]), ("id,v\r\n1,a\r\n", "0", str(len(body))))
+        self.assertEqual(self.export("SELECT * FROM t WHERE 0", "json")[1], "[]\n")
+        self.assertEqual(self.export("SELECT * FROM t WHERE 0")[1], "id,v\r\n")  # header row even without rows
+        h, body = self.export("SELECT 1 AS n UNION ALL SELECT 2 UNION ALL SELECT 3", limit=2)
+        self.assertEqual((body, h["X-Rowbase-Rows-Truncated"]), ("n\r\n1\r\n2\r\n", "1"))
         code, err = self.call("/api/export", {"conn": self.cid, "sql": "DELETE FROM t", "format": "csv"})
         self.assertEqual(code, 400)  # read-only guard applies to exports too
 

@@ -20,6 +20,7 @@ OWN_LIMIT = re.compile(r"(\bLIMIT\s+(\d+(\s*,\s*\d+)?|ALL)(\s+OFFSET\s+\d+(\s+RO
                        r"|\bFETCH\s+(FIRST|NEXT)\s+(\S+\s+)?ROWS?\s+(ONLY|WITH\s+TIES)"
                        r"|\bFOR\s+(NO\s+KEY\s+UPDATE|UPDATE|KEY\s+SHARE|SHARE)(\s+OF\s+[\w\s,.']+?)?(\s+(NOWAIT|SKIP\s+LOCKED))?"
                        r"|\bLOCK\s+IN\s+SHARE\s+MODE)\s*$", re.I)
+BATCH = 2000  # rows per fetch from a streaming cursor
 FETCH_CAP = 50_000  # rows kept for statements that already carry their own LIMIT (or SHOW/EXPLAIN/…)
 
 # Long-running callers (web UI) reuse sessions: a new connection over VPN costs ~0.5 s, a statement ~0.05 s.
@@ -136,8 +137,9 @@ def _open(c, pw, timeout):
         raise QueryError(f"Connection error: {e}")
 
 
-def execute(conn, sql, limit=100, timeout=30, ref_style="uuid", pooled=False, trusted=False, fetch_cap=None):
-    """Run one statement; returns {cols, rows, truncated, elapsed, affected}. Raises QueryError."""
+def execute(conn, sql, limit=100, timeout=30, ref_style="uuid", pooled=False, trusted=False, fetch_cap=None, sink=None):
+    """Run one statement; returns {cols, rows, truncated, elapsed, affected, count}. Raises QueryError.
+    sink(cols, rows): receives formatted rows in batches instead of collecting them (export); `rows` stays empty."""
     c, pw = resolve(conn)
     drv = drivers.get(c["driver"])
     ro = c.get("readOnly", True)
@@ -163,15 +165,30 @@ def execute(conn, sql, limit=100, timeout=30, ref_style="uuid", pooled=False, tr
             db = None
             if attempt:
                 raise QueryError(f"Connection error: {e}")
-    healthy, ok = True, False
+    cap = int(limit) if limited else int(fetch_cap or FETCH_CAP)
+    stream = first == "SELECT" and not re.search(r"\bINTO\b", bare, re.I)  # PG cannot DECLARE a SELECT … INTO
+    healthy, ok, cur, rows, truncated = True, False, None, [], False
     try:
         started = time.monotonic()
         try:
-            cur = drv.run(db, clean)
+            cur = drv.run(db, clean, stream=stream)
             desc = cur.description
-            cap_unlimited = int(fetch_cap or FETCH_CAP)
-            rows = cur.fetchmany(int(limit) + 1 if limited else cap_unlimited + 1) if desc else []
             affected = None if desc else cur.rowcount
+            n = 0
+            while desc and not truncated:  # read in batches, format as we go: memory ~ cap formatted rows, not the result
+                batch = cur.fetchmany(min(BATCH, cap + 1 - n))
+                if not batch:
+                    break
+                truncated = n + len(batch) > cap
+                batch = [[fmt_value(v, ref_style) for v in r] for r in batch[:cap - n]]
+                n += len(batch)
+                if sink:
+                    sink(cols_of(desc), batch)
+                else:
+                    rows.extend(batch)
+            if truncated and getattr(cur, "rb_stream", False) and ro and hasattr(drv, "abandon"):
+                drv.abandon(cur)  # unbuffered rest of a huge result (MySQL): drop the connection instead of draining it
+                healthy = False
         except Exception as e:  # SQL errors are expected while exploring; report them plainly
             healthy = drv.alive(db)
             msg = str(e).strip()
@@ -179,24 +196,26 @@ def execute(conn, sql, limit=100, timeout=30, ref_style="uuid", pooled=False, tr
                 msg += f" (timeout {timeout}s)"
             raise QueryError(f"SQL error: {msg}")
         elapsed = time.monotonic() - started
-        cols = [d[0] for d in desc] if desc else []
+        cols = cols_of(desc) if desc else []
         ok = True
     finally:
         try:
-            if ok and not ro:
-                db.commit()
-            else:
-                db.rollback()
+            if healthy:
+                if hasattr(cur, "close"):
+                    cur.close()  # MySQL SSCursor drains its rest here; the PG stream frees its FETCH statements
+                db.commit() if ok and not ro else db.rollback()
         except Exception:
             healthy = False
         if pooled and healthy and drv.alive(db):
             _give(key, db)
         else:
             _close(db)
-    cap = int(limit) if limited else int(fetch_cap or FETCH_CAP)
-    truncated = len(rows) > cap
-    rows = [[fmt_value(v, ref_style) for v in r] for r in rows[:cap]]
-    return {"cols": cols, "rows": rows, "truncated": truncated, "elapsed": elapsed, "affected": affected}
+    return {"cols": cols, "rows": rows, "truncated": truncated, "elapsed": elapsed, "affected": affected,
+            "count": n if desc else 0}
+
+
+def cols_of(desc):
+    return [d[0] for d in desc]
 
 
 def _meta(conn, sql, pooled=True):

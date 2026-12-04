@@ -100,15 +100,27 @@ class MySQL:
 
     _EXPLAIN_ANALYZE = re.compile(r"^\s*EXPLAIN\s+ANALYZE\s+", re.I)
 
-    def run(self, db, sql):
+    def run(self, db, sql, stream=False):
+        """stream: unbuffered SSCursor, rows are read from the socket as fetched (the engine drains or drops the rest)."""
         if getattr(db, "rb_mariadb", False):
             sql = self._EXPLAIN_ANALYZE.sub("ANALYZE ", sql, count=1)  # MariaDB spells EXPLAIN ANALYZE as ANALYZE <stmt>
-        cur = db.cursor()
+        import pymysql.cursors
+        cur = db.cursor(pymysql.cursors.SSCursor if stream else None)
         cur.execute(sql)
+        cur.rb_stream = stream
         return cur
 
     def alive(self, db):
         return db.open
+
+    @staticmethod
+    def abandon(cur):
+        """Forget an unbuffered result before the connection is closed; otherwise GC tries to drain it from a dead socket."""
+        res, cur._result = cur._result, None
+        if res is not None:
+            res.unbuffered_active = False
+        if cur.connection is not None:
+            cur.connection._result = None
 
     def ident(self, name):
         return "`" + name.replace("`", "``") + "`"
@@ -163,8 +175,8 @@ class Postgres:
         db.execute("BEGIN READ ONLY" if read_only else "BEGIN")
         db.execute(f"SET LOCAL statement_timeout = {int(timeout) * 1000}")
 
-    def run(self, db, sql):
-        return db.prepared(sql)
+    def run(self, db, sql, stream=False):
+        return db.stream(sql) if stream else db.prepared(sql)
 
     def alive(self, db):
         return db.alive
@@ -301,6 +313,22 @@ class _PGSession:
             self.alive = self._ping()
             raise RuntimeError(_pg_message(e)) from None
 
+    def stream(self, sql):
+        """SELECT through a server-side cursor in the current transaction; rows arrive in FETCH batches.
+        Both statements go through prepare() (Parse), so a smuggled second statement is still rejected."""
+        try:
+            ps = self.conn.prepare("DECLARE rb_stream NO SCROLL CURSOR FOR " + sql)
+            try:
+                ps.run()
+            finally:
+                ps.close()
+            cur = _PGStream(self.conn)
+            cur.fetchmany(0)  # FETCH 0 → column names even for an empty result, errors surface here
+            return cur
+        except Exception as e:
+            self.alive = self._ping()
+            raise RuntimeError(_pg_message(e)) from None
+
     def _ping(self):
         try:
             self.conn.run("SELECT 1")
@@ -324,6 +352,32 @@ class _PGSession:
             self.conn.close()
         except Exception:
             pass
+
+
+class _PGStream:
+    """Cursor over `rb_stream`; it dies with the transaction, so rollback/commit needs no extra CLOSE."""
+    rowcount, rb_stream = -1, True
+
+    def __init__(self, conn):
+        self.conn, self.description, self._ps = conn, None, {}
+
+    def fetchmany(self, n):
+        ps = self._ps.get(n) or self._ps.setdefault(n, self.conn.prepare(f"FETCH FORWARD {int(n)} FROM rb_stream"))
+        try:
+            rows = ps.run()
+        except Exception as e:
+            raise RuntimeError(_pg_message(e)) from None
+        if self.description is None:
+            self.description = [(c["name"],) for c in ps.columns or []]
+        return rows or []
+
+    def close(self):  # prepared FETCH statements outlive the transaction on a pooled connection
+        for ps in self._ps.values():
+            try:
+                ps.close()
+            except Exception:
+                pass
+        self._ps.clear()
 
 
 def _pg_message(e):
@@ -356,8 +410,8 @@ class SQLite:
         db.rb_deadline = time.monotonic() + timeout
         db.execute("BEGIN")
 
-    def run(self, db, sql):
-        return db.execute(sql)
+    def run(self, db, sql, stream=False):
+        return db.execute(sql)  # sqlite3 cursors already step lazily
 
     def alive(self, db):
         return True
