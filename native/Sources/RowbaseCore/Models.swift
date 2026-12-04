@@ -160,6 +160,8 @@ public struct TableInfo: Sendable {
 
 public struct RowbaseError: LocalizedError, Sendable {
     public var message: String
-    public init(_ message: String) { self.message = message }
+    /// Failed before the user statement was sent (session preamble: BEGIN / SET): safe to retry on a fresh session.
+    public var retryable = false
+    public init(_ message: String, retryable: Bool = false) { (self.message, self.retryable) = (message, retryable) }
     public var errorDescription: String? { message }
 }

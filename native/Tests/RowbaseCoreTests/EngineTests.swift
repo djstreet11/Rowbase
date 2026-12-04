@@ -70,6 +70,60 @@ enum Fixture {
 }
 
 @Suite(.serialized) struct EngineTests {
+    /// A pooled session whose backend was killed reconnects transparently; a failure after the statement was sent is
+    /// never retried (a write would run twice).
+    @Test(arguments: [Dialect.postgres, .mysql])
+    func reconnectAfterKilledBackend(_ d: Dialect) async throws {
+        guard let (ro, rw, orders) = await Fixture.make(d) else { print("skip reconnect \(d)"); return }
+        let e = Engine(store: Fixture.store)
+        let me = d == .postgres ? "SELECT pg_backend_pid()" : "SELECT CONNECTION_ID()"
+        let pid = try #require(try await e.execute(ro, me).rows.first?.first ?? nil)
+        _ = try await e.execute(rw, d == .postgres ? "SELECT pg_terminate_backend(\(pid))" : "KILL \(pid)")
+        let r = try await e.execute(ro, "SELECT COUNT(*) FROM \(d.ident(orders))")
+        #expect(r.rows == [["3"]])
+        #expect(try await e.execute(ro, me).rows.first?.first != pid, "a fresh session")
+        if d == .postgres {  // the statement itself kills its session: must fail once, the sequence advances exactly once
+            _ = try await e.execute(rw, "CREATE SEQUENCE rowbase_swift.once")
+            await #expect(throws: RowbaseError.self) {
+                try await e.execute(rw, "SELECT nextval('rowbase_swift.once'), pg_terminate_backend(pg_backend_pid())")
+            }
+            #expect(try await e.execute(ro, "SELECT last_value FROM rowbase_swift.once").rows == [["1"]])
+        }
+        await e.reset()
+    }
+
+    /// Engine retry rule with a pooled session that still looks alive: a preamble failure is retried once on a fresh
+    /// session; a failure after the statement was sent is surfaced and the statement is not run again.
+    @Test func retryOnlyBeforeStatement() async throws {
+        final class Dead: DBSession, @unchecked Sendable {
+            let retryable: Bool
+            var runs = 0, closed = false
+            init(retryable: Bool) { self.retryable = retryable }
+            var isAlive: Bool { !closed }
+            func run(_ sql: String, readOnly: Bool, timeout: Int, maxRows: Int) async throws -> QueryResult {
+                runs += 1
+                throw RowbaseError("SQL error: server closed the connection", retryable: retryable)
+            }
+            func close() async { closed = true }
+            func txBegin(timeout: Int) async throws {}
+            func txExec(_ sql: String) async throws -> (affected: Int, first: String?) { (0, nil) }
+            func txCommit() async throws {}
+            func txRollback() async {}
+        }
+        let c = Connection(name: "lite-retry", driver: "sqlite", path: Fixture.sqlitePath("retry.db"))
+        let e = Engine(store: Fixture.store)
+        let before = Dead(retryable: true)
+        await e.adopt(c, before)
+        #expect(try await e.execute(c, "SELECT 42").rows == [["42"]])
+        #expect(before.runs == 1 && before.closed)
+        await e.reset()
+        let sent = Dead(retryable: false)
+        await e.adopt(c, sent)
+        await #expect(throws: RowbaseError.self) { try await e.execute(c, "SELECT 42") }
+        #expect(sent.runs == 1)
+        await e.reset()
+    }
+
     /// Large results stop at the cap (PG cursor / MySQL drop-or-drain) and leave the pool usable.
     @Test(arguments: [Dialect.postgres, .mysql])
     func streamingCap(_ d: Dialect) async throws {

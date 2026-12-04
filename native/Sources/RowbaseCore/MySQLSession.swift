@@ -84,7 +84,12 @@ final class MySQLSession: DBSession, @unchecked Sendable {
             _ = try? await conn.simpleQuery("SET SESSION max_statement_time=\(timeout)").get()         // MariaDB
             timeoutSet = timeout
         }
-        try await exec(readOnly ? "START TRANSACTION READ ONLY" : "START TRANSACTION")
+        do {
+            try await exec(readOnly ? "START TRANSACTION READ ONLY" : "START TRANSACTION")
+        } catch let e as RowbaseError {  // nothing of the user's has run yet (dropped pooled session): the engine may retry
+            timeoutSet = nil
+            throw RowbaseError(e.message, retryable: true)
+        }
         var sql = sql
         if isMariaDB, let r = sql.range(of: #"^\s*EXPLAIN\s+ANALYZE\s+"#, options: [.regularExpression, .caseInsensitive]) {
             sql.replaceSubrange(r, with: "ANALYZE ")  // MariaDB spells EXPLAIN ANALYZE as ANALYZE <stmt>

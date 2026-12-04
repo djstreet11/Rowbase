@@ -40,6 +40,9 @@ public actor Engine {
         return try await Self.open(c, password: store.password(for: c))
     }
 
+    /// Test hook: put a session into the pool for `c`.
+    func adopt(_ c: Connection, _ s: DBSession) { idle[key(c), default: []].append(s) }
+
     private func give(_ c: Connection, _ s: DBSession) async {
         let k = key(c)
         if s.isAlive, (idle[k]?.count ?? 0) < 4 { idle[k, default: []].append(s) } else { await s.close() }
@@ -88,9 +91,18 @@ public actor Engine {
         var result: QueryResult
         do {
             result = try await session.run(stmt, readOnly: c.readOnly, timeout: timeout, maxRows: limited ? limit : Self.fetchCap)
-        } catch let e as RowbaseError where !session.isAlive && !e.message.hasPrefix("SQL error") {
-            session = try await Self.open(c, password: store.password(for: c))  // pooled session dropped by server: retry once
-            result = try await session.run(stmt, readOnly: c.readOnly, timeout: timeout, maxRows: limited ? limit : Self.fetchCap)
+        } catch let e as RowbaseError where e.retryable && !(runID.map { cancelled.contains($0) } ?? false) {
+            // the preamble failed before the statement was sent (pooled session dropped by the server): retry ONCE on a
+            // fresh session. Never after the statement went out — a write could run twice.
+            await session.close()
+            do {
+                session = try await Self.open(c, password: store.password(for: c))
+                if let runID { running[runID] = (c, session) }
+                result = try await session.run(stmt, readOnly: c.readOnly, timeout: timeout, maxRows: limited ? limit : Self.fetchCap)
+            } catch {
+                if session.isAlive { await give(c, session) } else { await session.close() }
+                throw error
+            }
         } catch {
             if session.isAlive { await give(c, session) } else { await session.close() }
             if let runID, cancelled.contains(runID) { throw RowbaseError("Query cancelled.") }

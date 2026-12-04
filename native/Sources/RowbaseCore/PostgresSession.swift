@@ -73,10 +73,15 @@ final class PostgresSession: DBSession, @unchecked Sendable {
     func txRollback() async { _ = try? await conn.query("ROLLBACK", []).get() }
 
     func run(_ sql: String, readOnly: Bool, timeout: Int, maxRows: Int) async throws -> QueryResult {
-        _ = try await exec(readOnly ? "BEGIN READ ONLY" : "BEGIN")
+        do {
+            _ = try await exec(readOnly ? "BEGIN READ ONLY" : "BEGIN")
+            _ = try await exec("SET LOCAL statement_timeout = \(timeout * 1000)")
+        } catch let e as RowbaseError {  // nothing of the user's has run yet (dropped pooled session): the engine may retry
+            _ = try? await conn.query("ROLLBACK", []).get()
+            throw RowbaseError(e.message, retryable: true)
+        }
         var done = false
         do {
-            _ = try await exec("SET LOCAL statement_timeout = \(timeout * 1000)")
             let started = Date()
             var cols: [String] = [], rows: [[String?]] = [], seen = 0, affected: Int?
             func add(_ r: PostgresQueryResult) {
