@@ -9,6 +9,8 @@ a truncated RO MySQL stream drops the connection instead of draining. Export ren
 `SpooledTemporaryFile`, then sends with `Content-Length`. | Alternatives: chunked/close-delimited response (rejected — the truncation
 header must precede the body and the UI buffers to a Blob anyway); `SELECT * FROM (<stmt>) LIMIT` wrap (rejected — breaks ORDER BY/
 locking clauses, still buffers up to the cap). | Consequences: peak RSS 50 / 46 MB; PG export ~17% slower (FETCH round trips).
+Swift follows the same rule (`SQLGuard.streamable`): PG `DECLARE`/`FETCH`; MySQLNIO's text protocol cannot stop a result, so `onRow`
+keeps cap+1 rows and an RO session closes the connection past the cap (RW drains, then commits).
 
 ## 2026-11-21 — Agent knowledge files moved into CLAUDE.md (supersedes 2026-10-03 entry)
 Context: user installed shared Working Rules (CLAUDE.md) + `worker` subagent. | Decision: CLAUDE.md = Working Rules + project facts;

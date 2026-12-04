@@ -148,7 +148,8 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
 ## Gotchas
 - psycopg → pg8000: `run()`/`execute()` allow multi-statements; only `prepare()` is safe. Never `run()` user SQL.
 - Streaming (`engine.execute`, `BATCH`): only `SELECT` without `INTO` streams (PG `DECLARE` refuses it); an unclosed PyMySQL SSCursor on a
-  closed connection spews GC tracebacks → `MySQL.abandon(cur)` first. Export/large-result RSS check: `ru_maxrss` on `server.run_export`.
+  closed connection spews GC tracebacks → `MySQL.abandon(cur)` first. Swift: PostgresNIO's early-stop on a row sequence
+  *drains* the rest, so use the `DECLARE` cursor; the dead MySQL session is dropped by `Engine.give`. Export/large-result RSS check: `ru_maxrss` on `server.run_export`.
 - PG binary NUMERIC is decoded manually to keep dscale ("7.00"). `Dialect.ident()` is for tables (PG adds `public.`); columns use `Dialect.column()`.
 - `sqlite3.Connection` takes no attributes → `factory=` subclass. `sqlite:////abs` URLs → collapse leading slashes.
 - MySQL backslash escapes make `'a\'; DELETE …'` one literal — guard tests must be dialect-correct. MariaDB has no EXPLAIN ANALYZE → `ANALYZE <stmt>`.
