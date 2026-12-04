@@ -56,13 +56,18 @@ def ssl_context(mode, ca=None):
     return ctx
 
 
+def sock_timeout(timeout):
+    """Client socket timeout for a statement timeout: the server must always give up first (with a clear error)."""
+    return max(int(timeout), 60) + 15
+
+
 class MySQL:
     name, dialect, port, q = "mysql", "mysql", 3306, "`"
 
     def connect(self, c, password, timeout):
         import pymysql
         kw = dict(user=c.get("user") or None, password=password or "", database=c.get("database") or None, charset="utf8mb4",
-                  connect_timeout=10, read_timeout=max(timeout, 60) + 5, write_timeout=60, autocommit=False)
+                  connect_timeout=10, read_timeout=sock_timeout(timeout), write_timeout=60, autocommit=False)
         if c.get("socket"):
             kw["unix_socket"] = c["socket"]
         else:
@@ -90,6 +95,7 @@ class MySQL:
                 except Exception:
                     pass
             db.rb_timeout = timeout
+            db._read_timeout = sock_timeout(timeout)  # pooled reuse: PyMySQL re-applies it before the next read
         cur.execute("START TRANSACTION READ ONLY" if read_only else "START TRANSACTION")
 
     _EXPLAIN_ANALYZE = re.compile(r"^\s*EXPLAIN\s+ANALYZE\s+", re.I)
@@ -153,6 +159,7 @@ class Postgres:
         return _PGSession(c, password, self.port)
 
     def begin(self, db, read_only, timeout):
+        db.conn._usock.settimeout(sock_timeout(timeout))  # pooled reuse with a longer statement timeout
         db.execute("BEGIN READ ONLY" if read_only else "BEGIN")
         db.execute(f"SET LOCAL statement_timeout = {int(timeout) * 1000}")
 
@@ -256,7 +263,7 @@ class _PGSession:
     def __init__(self, c, password, default_port):
         import pg8000.native
         kw = dict(user=c.get("user") or os.environ.get("USER") or "postgres", password=password or None,
-                  database=c.get("database") or None, timeout=60, application_name="rowbase")
+                  database=c.get("database") or None, timeout=sock_timeout(0), application_name="rowbase")
         if c.get("socket"):
             sock = c["socket"]
             kw["unix_sock"] = sock if not os.path.isdir(sock) else os.path.join(sock, f".s.PGSQL.{int(c.get('port') or default_port)}")

@@ -11,7 +11,7 @@ import unittest
 import urllib.request
 
 from tests import TMP  # tests/__init__.py points ROWBASE_HOME / secrets at a temp dir before any rowbase import
-from rowbase import engine, server, store
+from rowbase import drivers, engine, server, store
 from rowbase.guard import QueryError
 
 PG_URL = os.environ.get("ROWBASE_TEST_PG", "postgres://@/rowbase_test?socket=/tmp")
@@ -75,6 +75,15 @@ class Base:
     @classmethod
     def tearDownClass(cls):
         engine.reset_pool()
+
+    def socket_db(self):
+        """Open with the default timeout, then begin with a longer one, as a pooled connection reused by MCP would."""
+        c = store.get(self.ro)
+        drv = drivers.DRIVERS[c["driver"]]
+        db = drv.connect(c, store.password(c), 30)
+        self.addCleanup(db.close)
+        drv.begin(db, True, 300)
+        return db
 
     def test_select_and_types(self):
         r = engine.execute(self.ro, f"SELECT id, total, note FROM {self.orders} ORDER BY id")
@@ -211,6 +220,10 @@ class PostgresTest(Base, unittest.TestCase):
         with self.assertRaises(QueryError):
             engine.execute(self.ro, "SELECT count(*) FROM generate_series(1, 100000000) a", timeout=1, trusted=True)
 
+    def test_socket_outlives_statement_timeout(self):
+        db = self.socket_db()
+        self.assertGreater(db.conn._usock.gettimeout(), 300)
+
 
 class MySQLTest(Base, unittest.TestCase):
     driver, orders = "mysql", "orders"
@@ -225,6 +238,12 @@ class MySQLTest(Base, unittest.TestCase):
             cls.make(*recreate("mysql", MY_URL))
         except Exception as e:
             raise unittest.SkipTest(f"MySQL not available: {e}")
+
+    def test_socket_outlives_statement_timeout(self):
+        db = self.socket_db()
+        self.assertGreater(db._read_timeout, 300)
+        db._sock.settimeout(db._read_timeout)  # what PyMySQL does before its next read
+        self.assertGreater(db._sock.gettimeout(), 300)
 
 
 class StoreTest(unittest.TestCase):
@@ -244,6 +263,7 @@ class StoreTest(unittest.TestCase):
             self.assertNotIn("s3cret", f.read())
         self.assertEqual(store.password(store.get("tmp")), "s3cret")
         self.assertEqual(oct(os.stat(store.SECRETS).st_mode & 0o777), "0o600")
+        self.assertFalse(os.path.exists(store.SECRETS + ".tmp"))  # written via temp file + os.replace
         store.upsert({**c, "host": "h2"})  # password None keeps it
         self.assertEqual(store.password(store.get(c["id"])), "s3cret")
         with self.assertRaises(QueryError):

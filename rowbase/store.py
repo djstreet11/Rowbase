@@ -136,10 +136,13 @@ def _file_secrets():
 
 
 def _write_file_secrets(data):
+    """Temp file (0600 from creation) + os.replace: a crash mid-write never leaves a truncated secrets.json."""
     _ensure_home()
-    fd = os.open(SECRETS, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
+    tmp = SECRETS + ".tmp"
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
         json.dump(data, f)
+    os.chmod(tmp, 0o600)  # O_CREAT's mode is ignored when a stale .tmp already exists
+    os.replace(tmp, SECRETS)
 
 
 def env_key(name):
