@@ -91,26 +91,52 @@ final class MySQLSession: DBSession, @unchecked Sendable {
         }
         do {
             let started = Date()
-            let rows = try await exec(sql)
+            let (rows, seen, dropped) = try await collect(sql, keep: maxRows + 1, dropRest: readOnly)
             let elapsed = Date().timeIntervalSince(started)
-            let cols = rows.first?.columnDefinitions.map(\.name) ?? []
-            let out = rows.prefix(maxRows).map { r in
-                zip(r.values, r.columnDefinitions).map { v, def -> String? in
-                    guard let v else { return nil }
-                    let b = Array(v.readableBytesView)
-                    return def.characterSet == .binary ? Format.bytes(b) : String(decoding: b, as: UTF8.self)
-                }
+            if dropped {  // connection closed mid-result instead of draining it; READ ONLY tx dies with it, the pool drops the session
+                return QueryResult(columns: rows.first?.columnDefinitions.map(\.name) ?? [], rows: Self.cells(rows.prefix(maxRows)),
+                                   truncated: true, elapsed: elapsed)
             }
+            let cols = rows.first?.columnDefinitions.map(\.name) ?? []
+            let out = Self.cells(rows.prefix(maxRows))
             var affected: Int?
             if rows.isEmpty, !Self.isQuery(sql) {
                 affected = try await exec("SELECT ROW_COUNT()").first?.column("ROW_COUNT()")?.int
             }
             try await exec(readOnly ? "ROLLBACK" : "COMMIT")
-            return QueryResult(columns: cols, rows: Array(out), truncated: rows.count > maxRows, elapsed: elapsed, affected: affected)
+            return QueryResult(columns: cols, rows: out, truncated: seen > maxRows, elapsed: elapsed, affected: affected)
         } catch {
             _ = try? await conn.simpleQuery("ROLLBACK").get()
             throw error
         }
+    }
+
+    static func cells(_ rows: ArraySlice<MySQLRow>) -> [[String?]] {
+        rows.map { r in
+            zip(r.values, r.columnDefinitions).map { v, def -> String? in
+                guard let v else { return nil }
+                let b = Array(v.readableBytesView)
+                return def.characterSet == .binary ? Format.bytes(b) : String(decoding: b, as: UTF8.self)
+            }
+        }
+    }
+
+    /// Runs `sql` keeping only the first `keep` rows (the text protocol cannot stop a result, so the rest is read and
+    /// discarded). `dropRest`: once past `keep`, close the connection instead of reading a huge remainder (RO only — an
+    /// RW statement must finish so it can be committed).
+    private func collect(_ sql: String, keep: Int, dropRest: Bool) async throws -> ([MySQLRow], Int, Bool) {
+        final class Sink: @unchecked Sendable { var rows: [MySQLRow] = [], seen = 0, dropped = false }  // event-loop confined
+        let sink = Sink(), conn = conn
+        do {
+            try await conn.simpleQuery(sql) { row in
+                sink.seen += 1
+                if sink.rows.count < keep { sink.rows.append(row); return }
+                if dropRest && !sink.dropped { sink.dropped = true; _ = conn.close() }
+            }.get()
+        } catch {
+            if !sink.dropped { throw RowbaseError("SQL error: \(Self.message(error))") }
+        }
+        return (sink.rows, sink.seen, sink.dropped)
     }
 
     static func isQuery(_ sql: String) -> Bool {

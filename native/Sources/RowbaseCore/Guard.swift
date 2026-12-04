@@ -73,6 +73,12 @@ public enum SQLGuard {
     }
 
     /// (clean, firstWord, bare): clean = original SQL minus trailing ';' and trailing comments.
+    /// A plain SELECT (no `INTO`) that can be read through a cursor; same rule as `stream` in rowbase/engine.py.
+    public static func streamable(_ sql: String, _ d: Dialect) -> Bool {
+        let a = analyze(sql, d)
+        return a.first == "SELECT" && a.bare.range(of: #"\bINTO\b"#, options: [.regularExpression, .caseInsensitive]) == nil
+    }
+
     public static func analyze(_ sql: String, _ d: Dialect) -> (clean: String, first: String, bare: String) {
         let trimmed = sql.trimmingCharacters(in: .whitespacesAndNewlines)
         var b = scan(trimmed, d)

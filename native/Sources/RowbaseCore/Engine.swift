@@ -42,7 +42,7 @@ public actor Engine {
 
     private func give(_ c: Connection, _ s: DBSession) async {
         let k = key(c)
-        if (idle[k]?.count ?? 0) < 4 { idle[k, default: []].append(s) } else { await s.close() }
+        if s.isAlive, (idle[k]?.count ?? 0) < 4 { idle[k, default: []].append(s) } else { await s.close() }
     }
 
     public func reset(_ id: String? = nil) async {

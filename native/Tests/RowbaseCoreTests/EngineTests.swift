@@ -70,6 +70,29 @@ enum Fixture {
 }
 
 @Suite(.serialized) struct EngineTests {
+    /// Large results stop at the cap (PG cursor / MySQL drop-or-drain) and leave the pool usable.
+    @Test(arguments: [Dialect.postgres, .mysql])
+    func streamingCap(_ d: Dialect) async throws {
+        guard let (ro, rw, orders) = await Fixture.make(d) else { print("skip streaming \(d)"); return }
+        let e = Engine(store: Fixture.store)
+        let n = Engine.fetchCap + 10_000
+        let big = d == .postgres ? "SELECT g, md5(g::text) FROM generate_series(1, \(n)) g LIMIT \(n)"
+                                 : "SELECT seq, md5(seq) FROM seq_1_to_\(n) LIMIT \(n)"
+        for c in [ro, rw, ro] {
+            let r = try await e.execute(c, big)
+            #expect(r.rows.count == Engine.fetchCap && r.truncated && r.rows[0][0] == "1", "\(d) \(c.name)")
+            #expect(try await e.execute(c, "SELECT COUNT(*) FROM \(d.ident(orders))").rows == [["3"]])
+        }
+        let small = try await e.execute(ro, d == .postgres ? "SELECT g FROM generate_series(1, 5) g LIMIT 5" : "SELECT seq FROM seq_1_to_5 LIMIT 5")
+        #expect(small.rows.count == 5 && !small.truncated)
+        await #expect(throws: RowbaseError.self) { try await e.execute(rw, "SELECT 1; DELETE FROM \(d.ident(orders))") }
+        await #expect(throws: RowbaseError.self) {
+            try await e.execute(ro, d == .postgres ? "SELECT 1 / (g - 3) FROM generate_series(1, 5) g" : "SELECT (SELECT 1 UNION SELECT 2)")
+        }
+        #expect(try await e.execute(ro, "SELECT COUNT(*) FROM \(d.ident(orders))").rows == [["3"]])
+        await e.reset()
+    }
+
     @Test(arguments: Dialect.allCases)
     func engineBehaviour(_ d: Dialect) async throws {
         guard let (ro, rw, orders) = await Fixture.make(d) else {

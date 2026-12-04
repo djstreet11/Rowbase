@@ -11,6 +11,7 @@ final class PostgresSession: DBSession, @unchecked Sendable {
     var cancelSQL: String? { pid.map { "SELECT pg_cancel_backend(\($0))" } }
     private static let logger = Logger(label: "rowbase.postgres")
     private static let ids = ManagedAtomicCounter()
+    static let batch = 2000  // rows per FETCH, as engine.BATCH in Python
 
     init(_ c: Connection, password: String?) async throws {
         let user = c.user ?? NSUserName()
@@ -77,20 +78,35 @@ final class PostgresSession: DBSession, @unchecked Sendable {
         do {
             _ = try await exec("SET LOCAL statement_timeout = \(timeout * 1000)")
             let started = Date()
-            let r = try await exec(sql)
-            let elapsed = Date().timeIntervalSince(started)
-            var cols: [String] = [], rows: [[String?]] = []
-            for row in r.rows.prefix(maxRows) {
-                let ra = row.makeRandomAccess()
-                if cols.isEmpty { cols = (0..<ra.count).map { ra[$0].columnName } }
-                rows.append((0..<ra.count).map { PGFormat.cell(ra[$0]) })
+            var cols: [String] = [], rows: [[String?]] = [], seen = 0, affected: Int?
+            func add(_ r: PostgresQueryResult) {
+                seen += r.rows.count
+                for row in r.rows.prefix(maxRows - rows.count) {
+                    let ra = row.makeRandomAccess()
+                    if cols.isEmpty { cols = (0..<ra.count).map { ra[$0].columnName } }
+                    rows.append((0..<ra.count).map { PGFormat.cell(ra[$0]) })
+                }
             }
-            let isQuery = !r.rows.isEmpty || ["SELECT", "SHOW", "EXPLAIN", "VALUES", "TABLE", "FETCH"].contains(r.metadata.command.uppercased())
-            if cols.isEmpty, isQuery { cols = [] }  // empty result set: column names unknown without rows
-            let affected = isQuery ? nil : r.metadata.rows
-            _ = try await exec(readOnly ? "ROLLBACK" : "COMMIT")
+            if SQLGuard.streamable(sql, .postgres) {
+                // Server-side cursor: FETCH in batches and stop at the cap instead of receiving (and buffering) the whole result.
+                // Both statements use the extended protocol, so a smuggled second statement is still rejected.
+                _ = try await exec("DECLARE rb_stream NO SCROLL CURSOR FOR \(sql)")
+                while seen <= maxRows {
+                    let n = min(Self.batch, maxRows + 1 - seen)
+                    let r = try await exec("FETCH FORWARD \(n) FROM rb_stream")
+                    add(r)
+                    if r.rows.count < n { break }
+                }
+            } else {
+                let r = try await exec(sql)
+                add(r)
+                let isQuery = !r.rows.isEmpty || ["SELECT", "SHOW", "EXPLAIN", "VALUES", "TABLE", "FETCH"].contains(r.metadata.command.uppercased())
+                affected = isQuery ? nil : r.metadata.rows  // empty result set: column names unknown without rows
+            }
+            let elapsed = Date().timeIntervalSince(started)
+            _ = try await exec(readOnly ? "ROLLBACK" : "COMMIT")  // the cursor dies with the transaction
             done = true
-            return QueryResult(columns: cols, rows: rows, truncated: r.rows.count > maxRows, elapsed: elapsed, affected: affected)
+            return QueryResult(columns: cols, rows: rows, truncated: seen > maxRows, elapsed: elapsed, affected: affected)
         } catch {
             if !done { _ = try? await conn.query("ROLLBACK", []).get() }
             throw error
