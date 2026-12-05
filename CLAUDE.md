@@ -103,6 +103,7 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
 - `native/`: `RowbaseCore` (store, Keychain, guard, drivers, engine) + `Rowbase` (UI). `tests/`: Python suite + shared JSON vectors
   (`guard_vectors.json`, export, `query_vectors.json`, `ref_vectors.json`, `history_vectors.json`) used by both tracks.
 - Skills: `learn`, `db-query`, `run-ui`, `add-driver`, `native-app`, `release`, `mcp`. Agent: `worker`.
+- Public docs: `llms.txt`, README FAQ, `docs/SECURITY-MODEL.md`, `docs/COMPARISON.md`, `CHANGELOG.md` (user-facing change → `[Unreleased]`).
 - Docs: `docs/BUILDING.md`, `RELEASING.md`, `UPDATES.md` (Sparkle 2 + EdDSA appcast; one-file self-update = SHA256SUMS + `--version` self-test
   + os.replace), `MCP.md`, `PROMOTION.md` (social preview `swift docs/assets/make-social.swift`; README shots = scratch data only).
 - Promo: LinkedIn kit `promo/linkedin` (untracked): `node src/render.mjs .` renders carousel PDF/PNGs/GIF via headless Chrome.
