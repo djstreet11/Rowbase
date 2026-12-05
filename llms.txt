@@ -1,0 +1,27 @@
+# Rowbase
+
+> Rowbase is a free, open-source (Apache-2.0), read-only-by-default database client for MySQL/MariaDB, PostgreSQL and SQLite, with a built-in MCP server so AI assistants (Claude Code, Claude Desktop, Cursor, Codex) can explore schemas and query data through the same saved connections as the human, without credentials in the assistant's config. It ships as a native macOS app, one-file binaries for macOS, Linux and Windows, a Linux .deb, and the PyPI package `rowbase-db` (command `rowbase`).
+
+Key facts:
+- Read-only connections are enforced at four layers: one statement per driver call, a dialect-aware SQL guard, a READ ONLY transaction that is always rolled back (SQLite opened `mode=ro`), and statement timeouts.
+- For MCP every connection is forced read-only unless the user enables "Allow writes"; even then `query`, `sample`, `count` and `explain` stay read-only and writes go only through `apply_changes` (primary-key row changes, dry run first, one transaction).
+- Passwords are stored in the OS keychain, never in config files, history or logs. The MCP client config is just `rowbase mcp`.
+- MCP results are TOON tables (about 40% fewer tokens than JSON). Every statement an assistant runs is recorded in the history with source `mcp:<tool>`.
+- No telemetry; one anonymous update check against GitHub Releases per day, disabled with `ROWBASE_NO_UPDATE_CHECK=1`.
+
+Install:
+- PyPI: `pipx install rowbase-db` or `uv tool install rowbase-db`
+- Register with Claude Code: `claude mcp add rowbase -- uvx --from rowbase-db rowbase mcp`
+- Downloads (DMG, one-file binaries, .deb): https://github.com/djstreet11/Rowbase/releases/latest
+- MCP Registry name: `io.github.djstreet11/rowbase`
+
+## Docs
+- [README](https://github.com/djstreet11/Rowbase/blob/main/README.md): overview, downloads, CLI, FAQ
+- [MCP server](https://github.com/djstreet11/Rowbase/blob/main/docs/MCP.md): setup, safety, tools, settings
+- [Security model](https://github.com/djstreet11/Rowbase/blob/main/docs/SECURITY-MODEL.md): the four layers, what each stops, known limits
+- [Comparison](https://github.com/djstreet11/Rowbase/blob/main/docs/COMPARISON.md): vs a read-only DB user, other MCP database servers, GUI clients
+- [Changelog](https://github.com/djstreet11/Rowbase/blob/main/CHANGELOG.md)
+
+## Optional
+- [Spec](https://github.com/djstreet11/Rowbase/blob/main/SPEC.md): architecture and shared contracts
+- [Building](https://github.com/djstreet11/Rowbase/blob/main/docs/BUILDING.md): one-file builds from source

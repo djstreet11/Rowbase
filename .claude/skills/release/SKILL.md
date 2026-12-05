@@ -59,8 +59,9 @@ See docs/RELEASING.md for the full guide. Key facts:
   check locally first: download mcp-publisher (official registry releases) → `mcp-publisher validate`.
 
 ## Release notes for the user (MANDATORY after every release)
-The workflow publishes auto-generated notes; the user pastes a proper text himself. After the release run is green, reply with:
-- `git log --oneline v<prev>..v<new>` → group into Highlights / Fixes (user-facing wording, no internals);
+Before tagging: move `CHANGELOG.md` `[Unreleased]` under `## [x.y.z] - <date>`, add an empty `[Unreleased]`, fix the compare links.
+The workflow publishes auto-generated notes; the user pastes the proper text. After the release run is green, reply with:
+- the CHANGELOG section (cross-check `git log --oneline v<prev>..v<new>`) → Highlights / Fixes, user-facing wording;
 - downloads table (DMG, macos-arm64, linux-x64/arm64, windows-x64.exe);
 - install lines: `pipx install rowbase-db`, `claude mcp add rowbase -- uvx --from rowbase-db rowbase mcp`;
 - the "not code-signed yet" note (until Developer ID / Windows signing exist).

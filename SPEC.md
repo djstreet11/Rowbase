@@ -81,7 +81,7 @@ joins, columns/aggregates with implicit GROUP BY, conditions, sort, limit, live 
 - Web UI and MCP have no query cancel; no TLS picker in the connection forms (options only via URL); PostgreSQL defaults to
   `disable`, not libpq's `prefer`. SSH is key/agent only. Python streams SELECTs (MySQL SSCursor, PG
   `DECLARE` cursor, 2000-row batches); Swift stops at the cap (PG `DECLARE`, MySQLNIO `onRow` keeping cap+1 rows).
-- Web: client-side sort sorts only the current page; grid not virtualized (slow >5k rows).
+- Web: console results sort client-side (current page only); table tabs sort on the server. Grid is windowed above 200 rows.
 - No i18n yet (English only). Layout not adapted to very narrow windows (<700px): fixed 270px sidebar.
 
 ## 3. Product vision

@@ -91,6 +91,40 @@ rowbase update    # update a one-file binary in place (--check: only check)
 
 <details><summary>Dark mode</summary><img src="https://raw.githubusercontent.com/djstreet11/Rowbase/main/docs/assets/dark.png" alt="Dark mode"></details>
 
+## FAQ
+**Can an AI agent modify my database through Rowbase?**
+Not unless you allow it. For MCP every connection is forced read-only until you enable *Allow writes* in *AI / MCP*
+settings. Even then `query`, `sample`, `count` and `explain` stay read-only; writes go only through `apply_changes` —
+row changes by primary key, shown as SQL in a dry run first, applied in one transaction — and only on connections you
+made read-write. Every statement the agent runs appears in the History panel.
+
+**How is this different from a read-only database user?**
+A read-only user is enforced by the server and is the best option when you can create one — use it with Rowbase.
+Rowbase also works on logins you cannot change, adds timeouts, row limits and a block on locks, sleeps and file
+functions, and keeps the credentials out of the agent's config. See [docs/COMPARISON.md](https://github.com/djstreet11/Rowbase/blob/main/docs/COMPARISON.md).
+
+**What exactly makes a connection read-only?**
+Four layers: one statement per driver call, a SQL guard (allow-listed first keyword, forbidden functions), a
+`READ ONLY` transaction that is always rolled back (SQLite file opened read-only), and statement timeouts. The
+database itself refuses writes, not only Rowbase's filter. Details and known limits: [docs/SECURITY-MODEL.md](https://github.com/djstreet11/Rowbase/blob/main/docs/SECURITY-MODEL.md).
+
+**Where are passwords stored?**
+In the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux); where none exists, in a
+`secrets.json` readable only by you. Never in `connections.json`, history, logs or the AI assistant's config.
+
+**Does Rowbase send any data anywhere?**
+No. Queries go only to your databases. The only other request is an anonymous update check against GitHub Releases at
+most once a day (`ROWBASE_NO_UPDATE_CHECK=1` turns it off). No telemetry. The web UI listens on `127.0.0.1` only.
+
+**Which databases are supported?**
+MySQL and MariaDB, PostgreSQL, SQLite — directly, over a unix socket, with TLS, or through an SSH tunnel.
+
+**How do I connect Claude Code or Cursor to MySQL or PostgreSQL?**
+Add the database in Rowbase (app, web UI or `rowbase add shop 'mysql://me@db.example.com/shop'`), then register the
+server: `claude mcp add rowbase -- uvx --from rowbase-db rowbase mcp` for Claude Code, or
+`{"mcpServers": {"rowbase": {"command": "/path/to/rowbase", "args": ["mcp"]}}}` in Cursor / Claude Desktop. The
+*AI / MCP* panel's **Copy prompt** does the whole setup for you.
+
 ## Build from source
 - Python track: `python3 -m venv .venv && .venv/bin/pip install -e . && .venv/bin/rowbase ui`
 - One-file binaries: [docs/BUILDING.md](https://github.com/djstreet11/Rowbase/blob/main/docs/BUILDING.md) · Native macOS app: `cd native && swift build` · releases: [docs/RELEASING.md](https://github.com/djstreet11/Rowbase/blob/main/docs/RELEASING.md)
