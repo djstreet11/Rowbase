@@ -16,8 +16,11 @@ description: Launch and verify the Rowbase local web UI (rowbase/server.py + row
 5. Verify: `get_page_text`/`read_page`, `read_console_messages` (onlyErrors), click through: connection manager, table tab,
    FK link, row drawer, console run, history. Check dark mode via `resize_window colorScheme`.
    Regression path after any `app.js` change: table → column filter → row inspector → follow an FK → console query → export
-   CSV → on an RW scratch connection (`shop rw`) edit a cell, sort by a header, check the SQL preview still targets the edited
-   row's PK. FK/ref changes: also follow a numeric-looking string key (`'00123'`). Report which steps were exercised.
+   CSV → on an RW scratch connection (`shop rw`) edit a cell, sort a console result by a header, check the SQL preview still
+   targets the edited row's PK (table-tab header sort is server-side: it asks to discard staged edits and reruns with ORDER BY).
+   Grid changes: results > 200 rows are windowed (`t.virt`, `virtPaint`) — check scroll position, row numbers after a deep
+   scroll and render time on a wide result (`wide` scratch conn, 10 k × 70 SQLite) via `javascript_tool` + `performance.now()`;
+   stub `window.confirm` in JS (the pane cannot answer dialogs). FK/ref changes: also follow a numeric-looking string key (`'00123'`). Report which steps were exercised.
 6. Stop the server when done (`kill $(lsof -ti :8765)`).
 
 Browser state: localStorage `tabs`, `activeTab`, `conn` (id), `hide:<connId>:<table>`. History: `$ROWBASE_HOME/history.jsonl`.
