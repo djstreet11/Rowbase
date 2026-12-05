@@ -310,6 +310,21 @@ class StoreTest(unittest.TestCase):
         finally:
             store.HISTORY, store.HISTORY_MAX_BYTES, store.HISTORY_KEEP = saved
 
+    def test_history_vectors(self):  # same file as HistoryTests.swift
+        with open(os.path.join(os.path.dirname(__file__), "history_vectors.json"), encoding="utf-8") as f:
+            v = json.load(f)
+        self.assertEqual((store.HISTORY_MAX_BYTES, store.HISTORY_KEEP), (v["maxBytes"], v["keep"]))
+        saved, store.HISTORY = store.HISTORY, os.path.join(TMP, "hist-vectors.jsonl")
+        try:
+            with open(store.HISTORY, "w", encoding="utf-8") as f:
+                f.write("\n".join(v["lines"]) + "\n")
+            for r in v["reads"]:
+                got = store.history_read(r["limit"], r["conn"])
+                self.assertEqual([{k: h.get(k) for k in e} for h, e in zip(got, r["expect"])], r["expect"])
+                self.assertEqual(len(got), len(r["expect"]))
+        finally:
+            store.HISTORY = saved
+
 
 class ServerTest(unittest.TestCase):
     @classmethod

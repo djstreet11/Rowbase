@@ -54,14 +54,14 @@ extension AppState {
             let changes = try tab.buildChanges()
             let r = try await engine.apply(conn, table: table, changes: changes)
             for s in r.statements {
-                history.add(History.Entry(conn: conn.id, connName: conn.name, sql: s, source: "edit", affected: 1))
+                history.add(History.Entry(conn: conn.id, connName: conn.name, sql: s, source: "edit", affected: 1, db: historyDB(conn)))
             }
             tab.clearPending()
             await loadTable(tab)
             tab.note = "Saved \(plural(n, "change"))"
         } catch {
             history.add(History.Entry(conn: conn.id, connName: conn.name, sql: "-- edit \(table): \(plural(n, "change")) (rolled back)",
-                                      source: "edit", error: error.localizedDescription))
+                                      source: "edit", error: error.localizedDescription, db: historyDB(conn)))
             alert = AppAlert(title: "Save failed — nothing was saved", message: error.localizedDescription)
         }
     }

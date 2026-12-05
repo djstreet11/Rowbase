@@ -1,0 +1,24 @@
+{
+  "_doc": "history.jsonl contract (SPEC §5), read by tests/test_engine.py and HistoryTests.swift. Lines are raw file lines, oldest first; malformed ones are skipped; unknown keys are ignored.",
+  "maxBytes": 2000000,
+  "keep": 2000,
+  "lines": [
+    "{\"ts\": \"2026-12-01T10:00:00\", \"conn\": \"a\", \"connName\": \"A\", \"sql\": \"SELECT 1\", \"source\": \"\", \"rows\": 1, \"elapsed\": 0.002}",
+    "not json",
+    "{\"ts\":\"2026-12-01T10:00:01\",\"conn\":\"b\",\"connName\":\"B\",\"sql\":\"SELECT '\\/x'\",\"source\":\"count\",\"rows\":0,\"elapsed\":0.5,\"db\":\"shop\"}",
+    "{\"ts\": \"2026-12-01T10:00:02\", \"conn\": \"a\", \"connName\": \"A\", \"sql\": \"DELETE FROM t\", \"source\": \"edit\", \"affected\": 1, \"db\": \"other\", \"future\": [1]}",
+    "{\"ts\": \"2026-12-01T10:00:03\", \"conn\": \"a\", \"connName\": \"A\", \"sql\": \"SELEC\", \"source\": \"mcp:query\", \"error\": \"syntax error\"}"
+  ],
+  "reads": [
+    {"limit": 10, "conn": null, "expect": [
+      {"ts": "2026-12-01T10:00:03", "conn": "a", "sql": "SELEC", "source": "mcp:query", "error": "syntax error"},
+      {"ts": "2026-12-01T10:00:02", "conn": "a", "sql": "DELETE FROM t", "source": "edit", "affected": 1, "db": "other"},
+      {"ts": "2026-12-01T10:00:01", "conn": "b", "sql": "SELECT '/x'", "source": "count", "rows": 0, "elapsed": 0.5, "db": "shop"},
+      {"ts": "2026-12-01T10:00:00", "conn": "a", "sql": "SELECT 1", "source": "", "rows": 1, "elapsed": 0.002}
+    ]},
+    {"limit": 2, "conn": "a", "expect": [
+      {"ts": "2026-12-01T10:00:03", "conn": "a", "sql": "SELEC", "source": "mcp:query", "error": "syntax error"},
+      {"ts": "2026-12-01T10:00:02", "conn": "a", "sql": "DELETE FROM t", "source": "edit", "affected": 1, "db": "other"}
+    ]}
+  ]
+}

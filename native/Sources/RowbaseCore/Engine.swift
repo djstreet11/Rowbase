@@ -154,7 +154,7 @@ public actor Engine {
     }
 }
 
-/// Append-only query history, same JSONL format as the Python UI (SPEC §5).
+/// Append-only query history, same JSONL file and trim policy as the Python track (SPEC §5, tests/history_vectors.json).
 public struct History: Sendable {
     public struct Entry: Codable, Sendable, Identifiable {
         public var ts: String
@@ -166,27 +166,46 @@ public struct History: Sendable {
         public var elapsed: Double?
         public var error: String?
         public var affected: Int?
+        public var db: String?  // database the statement ran in when it differs from the connection's configured one
         public var id: String { ts + sql }
 
         public init(ts: String = History.now(), conn: String, connName: String?, sql: String, source: String?,
-                    rows: Int? = nil, elapsed: Double? = nil, error: String? = nil, affected: Int? = nil) {
+                    rows: Int? = nil, elapsed: Double? = nil, error: String? = nil, affected: Int? = nil, db: String? = nil) {
             (self.ts, self.conn, self.connName, self.sql, self.source) = (ts, conn, connName, sql, source)
-            (self.rows, self.elapsed, self.error, self.affected) = (rows, elapsed, error, affected)
+            (self.rows, self.elapsed, self.error, self.affected, self.db) = (rows, elapsed, error, affected, db)
         }
     }
 
+    public static let maxBytes = 2_000_000, keep = 2000  // = store.HISTORY_MAX_BYTES / HISTORY_KEEP
     public let url: URL
-    public init(store: ConnectionStore) { url = store.historyURL }
+    let maxBytes: Int, keep: Int
+    public init(store: ConnectionStore) { self.init(url: store.historyURL) }
+    init(url: URL, maxBytes: Int = History.maxBytes, keep: Int = History.keep) { (self.url, self.maxBytes, self.keep) = (url, maxBytes, keep) }
 
+    /// One O_APPEND write per line into a 0600 file; past maxBytes the last `keep` lines replace it atomically.
     public func add(_ e: Entry) {
         guard var line = try? JSONEncoder().encode(e) else { return }
         line.append(0x0A)
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if let h = try? FileHandle(forWritingTo: url) {
-            h.seekToEndOfFile(); h.write(line); try? h.close()
-        } else {
-            try? line.write(to: url)
+        let fd = open(url.path, O_WRONLY | O_APPEND | O_CREAT, 0o600)
+        guard fd >= 0 else { return }
+        let size: Int = line.withUnsafeBytes { b in
+            var off = 0
+            while off < b.count { let n = write(fd, b.baseAddress! + off, b.count - off); if n <= 0 { break }; off += n }
+            return Int(lseek(fd, 0, SEEK_END))
         }
+        close(fd)
+        if size > maxBytes { trim() }
+    }
+
+    private func trim() {
+        guard let data = try? Data(contentsOf: url) else { return }
+        var lines = data.split(separator: 0x0A, omittingEmptySubsequences: true)
+        lines = Array(lines.suffix(keep))
+        var out = Data(); for l in lines { out.append(l); out.append(0x0A) }
+        let tmp = url.appendingPathExtension("\(getpid()).tmp")
+        guard FileManager.default.createFile(atPath: tmp.path, contents: out, attributes: [.posixPermissions: 0o600]) else { return }
+        if rename(tmp.path, url.path) != 0 { try? FileManager.default.removeItem(at: tmp) }
     }
 
     public func read(limit: Int = 500, conn: String? = nil) -> [Entry] {
@@ -202,6 +221,7 @@ public struct History: Sendable {
 
     public static func now() -> String {
         let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
         return f.string(from: Date())
     }

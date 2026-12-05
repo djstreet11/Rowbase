@@ -64,7 +64,8 @@ struct HistorySheet: View {
     }
 
     private func open(_ e: History.Entry) {
-        guard let c = state.connections.first(where: { $0.id == e.conn }) else { return }
+        guard var c = state.connections.first(where: { $0.id == e.conn }) else { return }
+        if let db = e.db, c.dialect != .sqlite { c.database = db }
         state.openQuery(sql: e.sql, connection: c)
         dismiss()
     }

@@ -483,7 +483,15 @@ final class AppState {
 
     func record(_ tab: WorkTab, sql: String, source: String, result: QueryResult?, error: String?) {
         history.add(History.Entry(conn: tab.connection.id, connName: tab.connection.name, sql: sql, source: source,
-                                  rows: result?.rows.count, elapsed: result?.elapsed, error: error, affected: result?.affected))
+                                  rows: result?.rows.count, elapsed: result?.elapsed, error: error, affected: result?.affected,
+                                  db: historyDB(tab.connection)))
+    }
+
+    /// The `db` history field: set only when the database differs from the saved connection's (like the web UI).
+    func historyDB(_ c: Connection) -> String? {
+        guard c.dialect != .sqlite, let db = c.database, !db.isEmpty,
+              db != connections.first(where: { $0.id == c.id })?.database else { return nil }
+        return db
     }
 
     /// SELECT of the builder tab (column types from the cached table infos pick the literal styles).
