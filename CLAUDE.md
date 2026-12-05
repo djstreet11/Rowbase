@@ -154,7 +154,8 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
   preamble. Locally NIO notices a killed backend before the next query, so the retry is tested with a stub session (`Engine.adopt`). Export/large-result RSS check: `ru_maxrss` on `server.run_export`.
 - PG binary NUMERIC is decoded manually to keep dscale ("7.00"). `Dialect.ident()` is for tables (PG adds `public.`); columns use `Dialect.column()`.
 - `sqlite3.Connection` takes no attributes → `factory=` subclass. `sqlite:////abs` URLs → collapse leading slashes.
-- MySQL backslash escapes make `'a\'; DELETE …'` one literal — guard tests must be dialect-correct. MariaDB has no EXPLAIN ANALYZE → `ANALYZE <stmt>`.
+- MySQL backslash escapes make `'a\'; DELETE …'` one literal (never inside `` `ident` `` / ANSI `"ident"`) — guard tests must be
+  dialect-correct. Sessions strip `NO_BACKSLASH_ESCAPES`; `ANSI_QUOTES` → engine re-guards with `ansi` after the session opens. MariaDB has no EXPLAIN ANALYZE → `ANALYZE <stmt>`.
 - RW write-confirmation must catch `WITH … DELETE` and `EXPLAIN ANALYZE <write>`; on RO connections those pass the guard and are stopped by the READ ONLY tx.
 - MySQL `KILL QUERY` makes SLEEP() return normally → success-after-cancel = cancelled.
 - TLS: PyMySQL is PREFERRED unless given `ssl_disabled`/an SSLContext; MySQLNIO silently skips TLS when the server lacks it.

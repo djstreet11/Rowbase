@@ -2,6 +2,12 @@
 
 Newest on top. Format: Context | Decision | Alternatives | Consequences.
 
+## 2026-12-05 — MySQL sql_mode: strip NO_BACKSLASH_ESCAPES, honour ANSI_QUOTES
+Context: guard scanner and `lit()` assumed backslash escapes; with `NO_BACKSLASH_ESCAPES` a forbidden call could hide after `'a\'` and edited values with `\` were stored doubled. Under `ANSI_QUOTES` (and always for backticks) `\` does not escape inside identifiers — a real guard bypass (`` `a\`, SLEEP(5) AS `b` ``).
+Decision: sessions drop `NO_BACKSLASH_ESCAPES` (read once per session, again after a `SET` on RW); `ANSI_QUOTES` is kept and the guard re-runs with `ansi=True` once the session reports it. Vectors: `ansi_quotes` section in `guard_vectors.json`.
+Alternatives: refuse such sessions (unusable for servers with that default); scan under every mode and refuse on any (false refusals for `'O\'Brien;'`); mode-aware `lit()` (needs the session before SQL is built).
+Consequences: user SQL on such servers is interpreted with backslash escapes inside Rowbase; one extra `SELECT @@sql_mode` per new MySQL session.
+
 ## 2026-12-04 — Streaming results (Python): driver cursors + spooled export
 Context: task 12, 1 M-row export peaked at 735 MB (PG) / 565 MB (MySQL). | Decision: `engine.execute` fetches in `BATCH` rows and formats
 as it goes; SELECT (no `INTO`) streams via MySQL `SSCursor` / PG `DECLARE rb_stream CURSOR` (both via Parse, single-statement rule kept);
