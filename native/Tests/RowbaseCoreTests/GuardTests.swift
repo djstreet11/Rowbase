@@ -8,6 +8,7 @@ struct GuardVectors: Decodable {
     let ok: [String: [String]]
     let bad: [String: [String]]
     let clean: [Clean]
+    let ansi_quotes: [String: [String]]
 
     static let shared: GuardVectors = {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -25,6 +26,11 @@ struct GuardVectors: Decodable {
 
     @Test func refused() {
         for (d, qs) in v.bad { for q in qs { #expect(throws: RowbaseError.self, "\(d): \(q)") { try SQLGuard.check(q, Dialect(driver: d)) } } }
+    }
+
+    @Test func ansiQuotes() {
+        for q in v.ansi_quotes["ok"]! { #expect(throws: Never.self, "\(q)") { try SQLGuard.check(q, .mysql, ansi: true) } }
+        for q in v.ansi_quotes["bad"]! { #expect(throws: RowbaseError.self, "\(q)") { try SQLGuard.check(q, .mysql, ansi: true) } }
     }
 
     @Test func ownLimitSkipsAutoLimit() {

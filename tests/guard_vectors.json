@@ -1,5 +1,5 @@
 {
- "_doc": "Read-only guard conformance vectors shared by the Python (tests/test_guard.py) and Swift (native) suites. ok = must pass guard(), bad = must raise. clean = expected analyze() cleaned SQL.",
+ "_doc": "Read-only guard conformance vectors shared by the Python (tests/test_guard.py) and Swift (native) suites. ok = must pass guard(), bad = must raise. clean = expected analyze() cleaned SQL. ansi_quotes = MySQL vectors for a session with sql_mode ANSI_QUOTES (sessions never keep NO_BACKSLASH_ESCAPES: the driver strips it).",
  "ok": {
   "mysql": [
    "SELECT 1",
@@ -18,7 +18,10 @@
    "SELECT 'a\\'; DELETE FROM t; SELECT '",
    "SELECT /* note */ 1",
    "SELECT /*!40001 SQL_NO_CACHE */ * FROM t",
-   "SELECT '/*!' FROM t"
+   "SELECT '/*!' FROM t",
+   "SELECT \"it\\\"s;\"",
+   "SELECT `a\\` FROM t",
+   "SELECT 1 AS \"a\\\", SLEEP(5) AS \"b\""
   ],
   "postgres": [
    "SELECT 1",
@@ -30,7 +33,10 @@
    "SELECT '50% off' LIKE '%off'",
    "SELECT data #> '{a}' FROM t",
    "SELECT \"we;ird\" FROM t",
-   "EXPLAIN ANALYZE SELECT 1"
+   "EXPLAIN ANALYZE SELECT 1",
+   "SELECT txid_current_if_assigned()",
+   "SELECT * FROM pg_stat_activity",
+   "SELECT * FROM pg_replication_slots"
   ],
   "sqlite": [
    "SELECT 1",
@@ -55,7 +61,8 @@
    "SELECT /*M! SLEEP(1) */ 1",
    "SELECT 1 /*! FOR UPDATE */",
    "SELECT 1 /*!50000INTO OUTFILE '/tmp/x'*/",
-   "SELECT 1 /*!; DELETE FROM t */"
+   "SELECT 1 /*!; DELETE FROM t */",
+   "SELECT 1 AS `a\\`, SLEEP(5) AS `b`"
   ],
   "postgres": [
    "UPDATE t SET a = 1",
@@ -69,7 +76,15 @@
    "SELECT pg_read_file('/etc/passwd')",
    "SELECT 1 # 1; DELETE FROM t",
    "SET default_transaction_read_only = off",
-   "COPY t TO '/tmp/x'"
+   "COPY t TO '/tmp/x'",
+   "SELECT pg_stat_reset()",
+   "SELECT pg_stat_reset_shared('bgwriter')",
+   "SELECT pg_notify('c', 'x')",
+   "SELECT pg_logical_emit_message(false, 'p', 'm')",
+   "SELECT txid_current()",
+   "SELECT pg_current_xact_id()",
+   "SELECT pg_switch_wal()",
+   "SELECT pg_create_logical_replication_slot('s', 'test_decoding')"
   ],
   "sqlite": [
    "INSERT INTO t VALUES (1)",
@@ -103,5 +118,16 @@
    "clean": "SELECT 1 /*! SQL_NO_CACHE */",
    "first": "SELECT"
   }
- ]
+ ],
+ "ansi_quotes": {
+  "ok": [
+   "SELECT \"a\\\" FROM t",
+   "SELECT \"we;ird\" FROM t",
+   "SELECT 'it\\'s;'"
+  ],
+  "bad": [
+   "SELECT 1 AS \"a\\\", SLEEP(5) AS \"b\"",
+   "SELECT \"x\" FROM t; DELETE FROM t"
+  ]
+ }
 }

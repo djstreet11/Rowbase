@@ -70,6 +70,23 @@ enum Fixture {
 }
 
 @Suite(.serialized) struct EngineTests {
+    /// NO_BACKSLASH_ESCAPES is stripped from sessions; ANSI_QUOTES makes the guard treat "…" as an identifier.
+    @Test func mysqlSQLMode() async throws {
+        guard let (ro, rw, _) = await Fixture.make(.mysql) else { return }
+        let engine = Engine(store: Fixture.store)
+        _ = try await engine.execute(rw, "SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES,ANSI_QUOTES'")
+        let mode = try await engine.execute(rw, "SELECT @@SESSION.sql_mode").rows[0][0] ?? ""
+        #expect(mode.contains("ANSI_QUOTES") && !mode.contains("NO_BACKSLASH_ESCAPES"))
+        #expect(try await engine.execute(rw, #"SELECT 'a\\b'"#).rows[0][0] == #"a\b"#)
+        let s = try await MySQLSession(ro, password: nil)
+        _ = try await s.run("SET SESSION sql_mode = 'ANSI_QUOTES'", readOnly: false, timeout: 10, maxRows: 1)
+        #expect(s.ansiQuotes)
+        await engine.adopt(ro, s)
+        await #expect(throws: RowbaseError.self) { try await engine.execute(ro, #"SELECT 1 AS "a\", SLEEP(5) AS "b""#) }
+        #expect(try await engine.execute(ro, #"SELECT "id" FROM orders ORDER BY 1"#).rows[0][0] == "1")
+        await engine.reset()
+    }
+
     /// A pooled session whose backend was killed reconnects transparently; a failure after the statement was sent is
     /// never retried (a write would run twice).
     @Test(arguments: [Dialect.postgres, .mysql])

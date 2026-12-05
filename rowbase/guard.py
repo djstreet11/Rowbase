@@ -21,15 +21,21 @@ FORBIDDEN = {
               r"\bGET_LOCK\s*\(", r"\bSLEEP\s*\(", r"\bBENCHMARK\s*\(", r"\bLOAD_FILE\s*\("],
     "postgres": [r"\bINTO\b", r"\bFOR\s+(NO\s+KEY\s+)?(UPDATE|SHARE)\b", r"\bFOR\s+KEY\s+SHARE\b", r"\bPG_SLEEP\w*\s*\(",
                  r"\bPG_ADVISORY\w*\s*\(", r"\bDBLINK\w*\s*\(", r"\bLO_\w+\s*\(", r"\bPG_(READ|WRITE|STAT)_\w*FILE\s*\(",
-                 r"\bPG_LS_\w+\s*\(", r"\bSET_CONFIG\s*\(", r"\bPG_(CANCEL|TERMINATE)_BACKEND\s*\(", r"\bPG_RELOAD_CONF\s*\("],
+                 r"\bPG_LS_\w+\s*\(", r"\bSET_CONFIG\s*\(", r"\bPG_(CANCEL|TERMINATE)_BACKEND\s*\(", r"\bPG_RELOAD_CONF\s*\(",
+                 # callable inside a READ ONLY transaction yet with side effects (stats, WAL, notifications, xids, slots)
+                 r"\bPG_STAT_RESET\w*\s*\(", r"\bPG_NOTIFY\s*\(", r"\bPG_LOGICAL_EMIT_MESSAGE\s*\(", r"\bPG_SWITCH_WAL\s*\(",
+                 r"\bPG_CREATE_RESTORE_POINT\s*\(", r"\bPG_ROTATE_LOGFILE\s*\(", r"\bPG_LOG_BACKEND_MEMORY_CONTEXTS\s*\(",
+                 r"\bPG_PROMOTE\s*\(", r"\b(TXID_CURRENT|PG_CURRENT_XACT_ID)\s*\(", r"\bPG_\w*REPLICATION_(SLOT|ORIGIN)\w*\s*\("],
     "sqlite": [r"\bLOAD_EXTENSION\s*\(", r"\bWRITEFILE\s*\(", r"\bREADFILE\s*\(", r"\bEDIT\s*\("],
 }
 _DOLLAR = re.compile(r"\$([A-Za-z_]\w*)?\$")
 _EXEC = re.compile(r"/\*M?!\d*")
 
 
-def scan(sql, dialect):
-    """Same-length copy of sql with comments and literal/quoted-identifier contents blanked (positions map 1:1)."""
+def scan(sql, dialect, ansi=False):
+    """Same-length copy of sql with comments and literal/quoted-identifier contents blanked (positions map 1:1).
+    ansi: MySQL session with ANSI_QUOTES ("…" is an identifier). Sessions never run with NO_BACKSLASH_ESCAPES:
+    drivers.MySQL.begin strips it, so the scanner and lit() agree with the server."""
     out, i, n, xc = [], 0, len(sql), False
     while i < n:
         c, two = sql[i], sql[i:i + 2]
@@ -55,8 +61,9 @@ def scan(sql, dialect):
             i = j
             continue
         if c in "'\"`":
-            # backslash escapes: MySQL always, Postgres only in E'...' strings
-            bs = dialect == "mysql" or (dialect == "postgres" and c == "'" and i and sql[i - 1] in "eE"
+            # backslash escapes: MySQL string literals only (never `ident`, nor "ident" under ANSI_QUOTES),
+            # Postgres only in E'...' strings
+            bs = (dialect == "mysql" and (c == "'" or (c == '"' and not ansi))) or (dialect == "postgres" and c == "'" and i and sql[i - 1] in "eE"
                                          and (i < 2 or not (sql[i - 2].isalnum() or sql[i - 2] == "_")))
             j = i + 1
             while j < n:
@@ -86,10 +93,10 @@ def scan(sql, dialect):
     return "".join(out)
 
 
-def analyze(sql, dialect):
+def analyze(sql, dialect, ansi=False):
     """(clean, first_word, bare): clean = sql without trailing ';', bare = scanned form used for checks."""
     clean = sql.strip()
-    bare = scan(clean, dialect).rstrip()
+    bare = scan(clean, dialect, ansi).rstrip()
     while bare.endswith(";"):
         bare = bare[:-1].rstrip()
     clean = clean[:len(bare)]  # drops trailing ';' and trailing comments
@@ -97,8 +104,8 @@ def analyze(sql, dialect):
     return clean, (m.group(1).upper() if m else ""), bare
 
 
-def guard(sql, dialect="mysql"):
-    clean, first, bare = analyze(sql, dialect)
+def guard(sql, dialect="mysql", ansi=False):
+    clean, first, bare = analyze(sql, dialect, ansi)
     if not bare:
         raise QueryError("Empty query.")
     if ";" in bare:

@@ -14,14 +14,20 @@ public enum SQLGuard {
                      #"\bGET_LOCK\s*\("#, #"\bSLEEP\s*\("#, #"\bBENCHMARK\s*\("#, #"\bLOAD_FILE\s*\("#],
             .postgres: [#"\bINTO\b"#, #"\bFOR\s+(NO\s+KEY\s+)?(UPDATE|SHARE)\b"#, #"\bFOR\s+KEY\s+SHARE\b"#, #"\bPG_SLEEP\w*\s*\("#,
                         #"\bPG_ADVISORY\w*\s*\("#, #"\bDBLINK\w*\s*\("#, #"\bLO_\w+\s*\("#, #"\bPG_(READ|WRITE|STAT)_\w*FILE\s*\("#,
-                        #"\bPG_LS_\w+\s*\("#, #"\bSET_CONFIG\s*\("#, #"\bPG_(CANCEL|TERMINATE)_BACKEND\s*\("#, #"\bPG_RELOAD_CONF\s*\("#],
+                        #"\bPG_LS_\w+\s*\("#, #"\bSET_CONFIG\s*\("#, #"\bPG_(CANCEL|TERMINATE)_BACKEND\s*\("#, #"\bPG_RELOAD_CONF\s*\("#,
+                        // callable inside a READ ONLY transaction yet with side effects (stats, WAL, notifications, xids, slots)
+                        #"\bPG_STAT_RESET\w*\s*\("#, #"\bPG_NOTIFY\s*\("#, #"\bPG_LOGICAL_EMIT_MESSAGE\s*\("#, #"\bPG_SWITCH_WAL\s*\("#,
+                        #"\bPG_CREATE_RESTORE_POINT\s*\("#, #"\bPG_ROTATE_LOGFILE\s*\("#, #"\bPG_LOG_BACKEND_MEMORY_CONTEXTS\s*\("#,
+                        #"\bPG_PROMOTE\s*\("#, #"\b(TXID_CURRENT|PG_CURRENT_XACT_ID)\s*\("#, #"\bPG_\w*REPLICATION_(SLOT|ORIGIN)\w*\s*\("#],
             .sqlite: [#"\bLOAD_EXTENSION\s*\("#, #"\bWRITEFILE\s*\("#, #"\bREADFILE\s*\("#, #"\bEDIT\s*\("#],
         ]
         return src.mapValues { $0.map { try! NSRegularExpression(pattern: $0, options: [.caseInsensitive]) } }
     }()
 
     /// Same-length (in UTF-8 bytes) copy with comments and literal/quoted-identifier contents blanked.
-    public static func scan(_ sql: String, _ d: Dialect) -> [UInt8] {
+    /// `ansi`: MySQL session with ANSI_QUOTES ("…" is an identifier). Sessions never keep NO_BACKSLASH_ESCAPES
+    /// (MySQLSession strips it), so the scanner and literals agree with the server.
+    public static func scan(_ sql: String, _ d: Dialect, ansi: Bool = false) -> [UInt8] {
         let s = Array(sql.utf8), n = s.count
         var out = s, i = 0, xc = false
         func blank(_ a: Int, _ b: Int) { for k in a..<b { out[k] = 0x20 } }
@@ -45,7 +51,8 @@ public enum SQLGuard {
                 blank(i, j); i = j; continue
             }
             if c == 0x27 || c == 0x22 || c == 0x60 {                                       // ' " `
-                let bs = d == .mysql || (d == .postgres && c == 0x27 && i > 0 && (s[i - 1] == 0x45 || s[i - 1] == 0x65)
+                // backslash escapes: MySQL string literals only (never `ident`, nor "ident" under ANSI_QUOTES)
+                let bs = (d == .mysql && (c == 0x27 || (c == 0x22 && !ansi))) || (d == .postgres && c == 0x27 && i > 0 && (s[i - 1] == 0x45 || s[i - 1] == 0x65)
                                          && (i < 2 || !isWord(s[i - 2])))
                 var j = i + 1
                 while j < n {
@@ -79,9 +86,9 @@ public enum SQLGuard {
         return a.first == "SELECT" && a.bare.range(of: #"\bINTO\b"#, options: [.regularExpression, .caseInsensitive]) == nil
     }
 
-    public static func analyze(_ sql: String, _ d: Dialect) -> (clean: String, first: String, bare: String) {
+    public static func analyze(_ sql: String, _ d: Dialect, ansi: Bool = false) -> (clean: String, first: String, bare: String) {
         let trimmed = sql.trimmingCharacters(in: .whitespacesAndNewlines)
-        var b = scan(trimmed, d)
+        var b = scan(trimmed, d, ansi: ansi)
         func isSpace(_ c: UInt8) -> Bool { c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D || c == 0x0B || c == 0x0C }
         while let l = b.last, isSpace(l) || l == 0x3B { b.removeLast() }
         let clean = String(decoding: Array(trimmed.utf8).prefix(b.count), as: UTF8.self)
@@ -96,8 +103,8 @@ public enum SQLGuard {
     }
 
     @discardableResult
-    public static func check(_ sql: String, _ d: Dialect) throws -> (clean: String, first: String, bare: String) {
-        let r = analyze(sql, d)
+    public static func check(_ sql: String, _ d: Dialect, ansi: Bool = false) throws -> (clean: String, first: String, bare: String) {
+        let r = analyze(sql, d, ansi: ansi)
         guard !r.bare.isEmpty else { throw RowbaseError("Empty query.") }
         guard !r.bare.contains(";") else { throw RowbaseError("Refused: only one statement per call.") }
         let ok = allowed[d]!

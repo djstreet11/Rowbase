@@ -37,7 +37,10 @@ pyproject.toml  deps (all pure Python): PyMySQL, pg8000, keyring · packaging/ o
 1. **Driver**: exactly one statement per call — PyMySQL without MULTI_STATEMENTS, pg8000 `prepare()` (protocol Parse),
    sqlite3 `execute`. Verified by tests even with the guard bypassed.
 2. **Guard**: one statement; first keyword allow-list per dialect; forbidden patterns (locks, sleep, file I/O, `set_config`,
-   PG `INTO`, sqlite `load_extension`, …).
+   PG `INTO` and side-effect functions callable in a READ ONLY tx (`pg_stat_reset*`, `pg_notify`, WAL/xid/slot functions),
+   sqlite `load_extension`, …). MySQL sessions: `NO_BACKSLASH_ESCAPES` is stripped from `sql_mode` on connect (and after a
+   `SET` on write connections) so the scanner and literals match the server; `ANSI_QUOTES` is kept and the guard re-scans
+   with `"…"` as an identifier. Backslashes never escape inside quoted identifiers.
 3. **Transaction**: MySQL `START TRANSACTION READ ONLY`, PG `BEGIN READ ONLY` (+`SET LOCAL statement_timeout`),
    SQLite file opened `mode=ro`. Always rolled back.
 4. **Timeouts**: MySQL `max_execution_time`, MariaDB `max_statement_time`, PG `statement_timeout`, SQLite progress-handler deadline.

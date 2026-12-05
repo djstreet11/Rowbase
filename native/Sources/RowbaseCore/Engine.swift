@@ -80,12 +80,17 @@ public actor Engine {
 
     public func execute(_ c: Connection, _ sql: String, limit: Int = 100, timeout: Int = 30, trusted: Bool = false,
                         runID: UUID? = nil) async throws -> QueryResult {
-        let d = c.dialect
-        let a = c.readOnly && !trusted ? try SQLGuard.check(sql, d) : SQLGuard.analyze(sql, d)
+        let d = c.dialect, checked = c.readOnly && !trusted
+        var a = checked ? try SQLGuard.check(sql, d) : SQLGuard.analyze(sql, d)
         guard !a.clean.isEmpty else { throw RowbaseError("Empty query.") }
+        var session = try await take(c)
+        if session.ansiQuotes {  // MySQL session with ANSI_QUOTES: "…" is an identifier, re-scan accordingly
+            do { a = checked ? try SQLGuard.check(sql, d, ansi: true) : SQLGuard.analyze(sql, d, ansi: true) } catch {
+                await give(c, session); throw error
+            }
+        }
         let limited = (a.first == "SELECT" || (a.first == "WITH" && c.readOnly)) && !Self.hasOwnLimit(a.bare)
         let stmt = limited ? "\(a.clean)\nLIMIT \(limit + 1)" : a.clean
-        var session = try await take(c)
         if let runID { running[runID] = (c, session) }
         defer { if let runID { running[runID] = nil; cancelled.remove(runID) } }
         var result: QueryResult

@@ -10,6 +10,8 @@ public protocol DBSession: AnyObject, Sendable {
     var cancelSQL: String? { get }
     /// In-process cancel (SQLite). Must be safe to call from any thread while `run` is executing.
     func interrupt()
+    /// MySQL session with sql_mode ANSI_QUOTES: the guard must treat "…" as an identifier.
+    var ansiQuotes: Bool { get }
 
     // Write-transaction primitives for row editing (Edit.swift). Still one statement per call; caller commits or rolls back.
     func txBegin(timeout: Int) async throws
@@ -22,6 +24,7 @@ public protocol DBSession: AnyObject, Sendable {
 public extension DBSession {
     var cancelSQL: String? { nil }
     func interrupt() {}
+    var ansiQuotes: Bool { false }
 }
 
 /// Catalog SQL per dialect — same queries and column order as rowbase/drivers.py.

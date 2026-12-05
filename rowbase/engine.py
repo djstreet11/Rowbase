@@ -146,9 +146,6 @@ def execute(conn, sql, limit=100, timeout=30, ref_style="uuid", pooled=False, tr
     clean, first, bare = guard(sql, drv.dialect) if ro and not trusted else analyze(sql, drv.dialect)
     if not clean:
         raise QueryError("Empty query.")
-    limited = (first == "SELECT" or (first == "WITH" and ro)) and not OWN_LIMIT.search(bare)
-    if limited:
-        clean = f"{clean}\nLIMIT {int(limit) + 1}"
     key = _key(c)
     db = _take(key) if pooled else None
     for attempt in (0, 1):
@@ -165,6 +162,16 @@ def execute(conn, sql, limit=100, timeout=30, ref_style="uuid", pooled=False, tr
             db = None
             if attempt:
                 raise QueryError(f"Connection error: {e}")
+    if getattr(db, "rb_ansi", False):  # MySQL session with ANSI_QUOTES: "…" is an identifier, re-scan accordingly
+        try:
+            clean, first, bare = guard(sql, drv.dialect, ansi=True) if ro and not trusted else analyze(sql, drv.dialect, ansi=True)
+        except QueryError:
+            db.rollback()
+            _give(key, db) if pooled else _close(db)
+            raise
+    limited = (first == "SELECT" or (first == "WITH" and ro)) and not OWN_LIMIT.search(bare)
+    if limited:
+        clean = f"{clean}\nLIMIT {int(limit) + 1}"
     cap = int(limit) if limited else int(fetch_cap or FETCH_CAP)
     stream = first == "SELECT" and not re.search(r"\bINTO\b", bare, re.I)  # PG cannot DECLARE a SELECT … INTO
     healthy, ok, cur, rows, truncated = True, False, None, [], False

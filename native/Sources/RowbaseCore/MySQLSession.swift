@@ -10,6 +10,8 @@ final class MySQLSession: DBSession, @unchecked Sendable {
     private var timeoutSet: Int?
     private var connectionID: String?
     private var isMariaDB = false
+    private var mode: Bool?  // ANSI_QUOTES in the session's sql_mode; nil = re-read (after a SET on a write connection)
+    var ansiQuotes: Bool { mode ?? false }
     var cancelSQL: String? { connectionID.map { "KILL QUERY \($0)" } }
 
     init(_ c: Connection, password: String?) async throws {
@@ -38,6 +40,19 @@ final class MySQLSession: DBSession, @unchecked Sendable {
         connectionID = try? await conn.simpleQuery("SELECT CONNECTION_ID()").get().first?.column("CONNECTION_ID()")?.string
         let version = try? await conn.simpleQuery("SELECT VERSION()").get().first?.column("VERSION()")?.string
         isMariaDB = version?.lowercased().contains("mariadb") ?? false
+        do { try await normalizeMode() } catch { try? await conn.close().get(); throw RowbaseError("Connection error: \(error)") }
+    }
+
+    /// Drop NO_BACKSLASH_ESCAPES from the session (the guard scanner and literals assume backslash escapes) and
+    /// remember ANSI_QUOTES, which the guard honours. Same as MySQL.normalize_mode in rowbase/drivers.py.
+    private func normalizeMode() async throws {
+        let cur = try await exec("SELECT @@SESSION.sql_mode AS m").first?.column("m")?.string ?? ""
+        let modes = cur.split(separator: ",").map(String.init)
+        if modes.contains("NO_BACKSLASH_ESCAPES") {
+            let keep = modes.filter { $0 != "NO_BACKSLASH_ESCAPES" }.joined(separator: ",")
+            try await exec("SET SESSION sql_mode = '\(keep.replacingOccurrences(of: "'", with: "''"))'")
+        }
+        mode = modes.contains("ANSI_QUOTES")
     }
 
     static func message(_ e: Error) -> String {
@@ -62,6 +77,7 @@ final class MySQLSession: DBSession, @unchecked Sendable {
             _ = try? await conn.simpleQuery("SET SESSION max_statement_time=\(timeout)").get()
             timeoutSet = timeout
         }
+        if mode == nil { try await normalizeMode() }
         try await exec("START TRANSACTION")
     }
 
@@ -85,12 +101,14 @@ final class MySQLSession: DBSession, @unchecked Sendable {
             timeoutSet = timeout
         }
         do {
+            if mode == nil { try await normalizeMode() }
             try await exec(readOnly ? "START TRANSACTION READ ONLY" : "START TRANSACTION")
         } catch let e as RowbaseError {  // nothing of the user's has run yet (dropped pooled session): the engine may retry
             timeoutSet = nil
             throw RowbaseError(e.message, retryable: true)
         }
         var sql = sql
+        let resetsMode = sql.range(of: #"^[\s(]*SET\b"#, options: [.regularExpression, .caseInsensitive]) != nil
         if isMariaDB, let r = sql.range(of: #"^\s*EXPLAIN\s+ANALYZE\s+"#, options: [.regularExpression, .caseInsensitive]) {
             sql.replaceSubrange(r, with: "ANALYZE ")  // MariaDB spells EXPLAIN ANALYZE as ANALYZE <stmt>
         }
@@ -109,9 +127,13 @@ final class MySQLSession: DBSession, @unchecked Sendable {
                 affected = try await exec("SELECT ROW_COUNT()").first?.column("ROW_COUNT()")?.int
             }
             try await exec(readOnly ? "ROLLBACK" : "COMMIT")
+            if resetsMode {  // may have changed sql_mode (write connections only); the engine reads ansiQuotes before running
+                mode = nil; try? await normalizeMode()
+            }
             return QueryResult(columns: cols, rows: out, truncated: seen > maxRows, elapsed: elapsed, affected: affected)
         } catch {
             _ = try? await conn.simpleQuery("ROLLBACK").get()
+            if resetsMode { mode = nil }
             throw error
         }
     }

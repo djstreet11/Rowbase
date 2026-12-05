@@ -23,6 +23,15 @@ class GuardTest(unittest.TestCase):
                     with self.assertRaises(QueryError):
                         guard(q, d)
 
+    def test_ansi_quotes(self):
+        for q in VEC["ansi_quotes"]["ok"]:
+            with self.subTest(q=q):
+                guard(q, "mysql", ansi=True)
+        for q in VEC["ansi_quotes"]["bad"]:
+            with self.subTest(q=q):
+                with self.assertRaises(QueryError):
+                    guard(q, "mysql", ansi=True)
+
     def test_scan_preserves_length(self):
         for group in (VEC["ok"], VEC["bad"]):
             for d, qs in group.items():

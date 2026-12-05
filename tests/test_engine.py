@@ -261,6 +261,22 @@ class MySQLTest(Base, unittest.TestCase):
         except Exception as e:
             raise unittest.SkipTest(f"MySQL not available: {e}")
 
+    def test_sql_mode(self):
+        # NO_BACKSLASH_ESCAPES is stripped (guard and lit() assume escapes), also after a SET on a write connection
+        engine.execute(self.rw, "SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES,ANSI_QUOTES'", pooled=True)
+        mode = engine.execute(self.rw, "SELECT @@SESSION.sql_mode", pooled=True)["rows"][0][0]
+        self.assertIn("ANSI_QUOTES", mode)
+        self.assertNotIn("NO_BACKSLASH_ESCAPES", mode)
+        self.assertEqual(engine.execute(self.rw, r"SELECT 'a\\b'", pooled=True)["rows"][0][0], "a\\b")
+        # ANSI_QUOTES: "a\" is an identifier, so SLEEP is outside any literal — refused after the session reports its mode
+        c = store.get(self.ro)
+        db = drivers.MySQL().connect(c, store.password(c), 30)
+        db.cursor().execute("SET SESSION sql_mode = 'ANSI_QUOTES'")
+        engine._give(engine._key(engine.resolve(self.ro)[0]), db)
+        with self.assertRaisesRegex(QueryError, "SLEEP"):
+            engine.execute(self.ro, 'SELECT 1 AS "a\\", SLEEP(5) AS "b"', pooled=True)
+        self.assertEqual(engine.execute(self.ro, 'SELECT "id" FROM orders ORDER BY 1', pooled=True)["rows"][0][0], 1)
+
     def test_socket_outlives_statement_timeout(self):
         db = self.socket_db()
         self.assertGreater(db._read_timeout, 300)

@@ -74,7 +74,7 @@ class MySQL:
             kw.update(host=c.get("host") or "127.0.0.1", port=int(c.get("port") or self.port))
         kw.update(self.tls_kwargs(*tls(c)))
         db = pymysql.connect(**kw)
-        db.rb_timeout = None
+        db.rb_timeout = db.rb_ansi = None
         db.rb_mariadb = "mariadb" in (db.get_server_info() or "").lower()
         return db
 
@@ -96,9 +96,22 @@ class MySQL:
                     pass
             db.rb_timeout = timeout
             db._read_timeout = sock_timeout(timeout)  # pooled reuse: PyMySQL re-applies it before the next read
+        if db.rb_ansi is None:
+            self.normalize_mode(cur, db)
         cur.execute("START TRANSACTION READ ONLY" if read_only else "START TRANSACTION")
 
+    @staticmethod
+    def normalize_mode(cur, db):
+        """Drop NO_BACKSLASH_ESCAPES from the session (the guard scanner and lit() assume backslash escapes);
+        remember ANSI_QUOTES, which the guard honours. Re-run after a write-mode SET (see run)."""
+        cur.execute("SELECT @@SESSION.sql_mode")
+        modes = (cur.fetchone()[0] or "").split(",")
+        if "NO_BACKSLASH_ESCAPES" in modes:
+            cur.execute("SET SESSION sql_mode = " + lit(",".join(m for m in modes if m != "NO_BACKSLASH_ESCAPES")))
+        db.rb_ansi = "ANSI_QUOTES" in modes
+
     _EXPLAIN_ANALYZE = re.compile(r"^\s*EXPLAIN\s+ANALYZE\s+", re.I)
+    _SET = re.compile(r"^[\s(]*SET\b", re.I)
 
     def run(self, db, sql, stream=False):
         """stream: unbuffered SSCursor, rows are read from the socket as fetched (the engine drains or drops the rest)."""
@@ -106,6 +119,8 @@ class MySQL:
             sql = self._EXPLAIN_ANALYZE.sub("ANALYZE ", sql, count=1)  # MariaDB spells EXPLAIN ANALYZE as ANALYZE <stmt>
         import pymysql.cursors
         cur = db.cursor(pymysql.cursors.SSCursor if stream else None)
+        if self._SET.match(sql):
+            db.rb_ansi = None  # may have changed sql_mode (only possible on write-enabled connections)
         cur.execute(sql)
         cur.rb_stream = stream
         return cur
