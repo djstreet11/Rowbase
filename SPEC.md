@@ -168,7 +168,8 @@ Deferred; keep contracts (§5) portable.
   the chain, verify-full also the host name; unknown values are an error; a unix socket never uses TLS. Native MySQL checks `Ssl_cipher`
   after connect because MySQLNIO silently stays in plain text.
 - SSH: tunnels through the system `ssh` (`-N -L 127.0.0.1:<free>:<target>`, BatchMode, key/agent); URL form `?ssh=user@host:port`.
-- History JSONL: `{"ts","conn"(id),"connName","sql","source","rows"|"error","elapsed","affected"?}`.
+- History JSONL: `{"ts","conn"(id),"connName","sql","source","rows"|"error","elapsed","affected"?,"db"?}` (`db` only when it differs from the
+  saved connection's); file 0600, past 2 MB trimmed to the last 2000 lines atomically. Pinned by `tests/history_vectors.json`.
 - Guard: same allow-lists/forbidden patterns; `tests/test_guard.py` vectors are the conformance suite.
 - Row editing (`rowbase/edit.py`, `Edit.swift`): changes `[{op: update, key: {pk: v}, set: {col: v|null}} | {op: insert, values} | {op: delete, key}]`;
   write-enabled connection + primary key required, binary/unknown columns refused, values sent as quoted literals,

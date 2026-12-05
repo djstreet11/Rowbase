@@ -101,7 +101,7 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
 - `rowbase/`: `guard.py` (RO guard), `drivers.py`, `store.py` (connections + secrets), `engine.py` (execute, pool, catalog), `cli.py`,
   `server.py` (HTTP API), `mcp.py`, `query.py` (filters/builder SQL), `refs.py` (implicit UUID refs), `static/` (vanilla JS UI).
 - `native/`: `RowbaseCore` (store, Keychain, guard, drivers, engine) + `Rowbase` (UI). `tests/`: Python suite + shared JSON vectors
-  (`guard_vectors.json`, export, `query_vectors.json`, `ref_vectors.json`) used by both tracks.
+  (`guard_vectors.json`, export, `query_vectors.json`, `ref_vectors.json`, `history_vectors.json`) used by both tracks.
 - Skills: `learn`, `db-query`, `run-ui`, `add-driver`, `native-app`, `release`, `mcp`. Agent: `worker`.
 - Docs: `docs/BUILDING.md`, `RELEASING.md`, `UPDATES.md` (Sparkle 2 + EdDSA appcast; one-file self-update = SHA256SUMS + `--version` self-test
   + os.replace), `MCP.md`, `PROMOTION.md` (social preview `swift docs/assets/make-social.swift`; README shots = scratch data only).
@@ -124,7 +124,7 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
   Cross-track behaviour is pinned by shared JSON vectors — use that for new shared formats.
 - Secrets: never in `connections.json`/history/logs. Keychain service `rowbase`, account = conn id.
 - Contracts (SPEC §5) are shared with the native app: change deliberately and update SPEC. A behaviour in both tracks without a
-  shared vector is a bug waiting to happen (unpinned today: history entry shape, connection-URL parsing).
+  shared vector is a bug waiting to happen (unpinned today: connection-URL parsing).
 - Frontend `rowbase/static/`: zero deps, no frameworks/CDNs, `esc()` every interpolated value. Python: stdlib-first.
 - Style: compact, dense, small helpers, comments only for a non-obvious "why".
 - Git: branch `main`, remote `origin` = github.com/djstreet11/Rowbase (public). Logical commits with body + `Co-Authored-By`. Don't push unless asked.
