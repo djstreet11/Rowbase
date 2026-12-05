@@ -7,6 +7,7 @@ shared with the native app (RowbaseCore/Refs.swift).
 """
 import re
 import threading
+import time
 
 from . import engine
 from .guard import QueryError
@@ -129,7 +130,8 @@ def lookup_sql(drv, tables, value):
 
 # ---------------------------------------------------------------- engine side (cached per connection + database)
 
-_cache, _learned, _lock = {}, {}, threading.Lock()
+_cache, _learned, _misses, _lock = {}, {}, {}, threading.Lock()
+MISS_TTL = 600  # an unresolved UUID costs a scan of every ref table; don't repeat it on each click
 
 
 def _ckey(conn):
@@ -153,6 +155,7 @@ def ref_tables(conn, refresh=False):
 def clear():
     with _lock:
         _cache.clear()
+        _misses.clear()
 
 
 def resolve(conn, value, table=None, column=None, hint=None):
@@ -160,6 +163,11 @@ def resolve(conn, value, table=None, column=None, hint=None):
     if not is_uuid(value):
         raise QueryError("Not a UUID.")
     drv = engine.dialect(conn)
+    mk = (_ckey(conn), value.lower())
+    with _lock:
+        miss = _misses.get(mk)
+    if miss and time.monotonic() - miss[0] < MISS_TTL:
+        return {"matches": [], "how": "scan", "searched": miss[1], "cached": True}
     allt = ref_tables(conn)
     by = {t["name"]: t for t in allt}
     names = [t["name"] for t in allt]
@@ -182,4 +190,8 @@ def resolve(conn, value, table=None, column=None, hint=None):
             if len(found) == 1 and via != "hint" and column:
                 _learned[lk] = found[0]["table"]
             return {"matches": found, "how": via}
+    with _lock:
+        if len(_misses) > 4096:
+            _misses.clear()
+        _misses[mk] = (time.monotonic(), len(allt))
     return {"matches": [], "how": "scan", "searched": len(allt)}

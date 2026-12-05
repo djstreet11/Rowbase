@@ -145,5 +145,38 @@ class MCPTest(unittest.TestCase):
         self.assertIn("rowbase-db", json.loads(js)["prompt"])
 
 
+class MCPCacheTest(unittest.TestCase):
+    """In-process: catalog reads are cached, the schema resource is capped."""
+
+    def test_describe_cache_and_schema_cap(self):
+        from tests import TMP
+        from rowbase import engine, mcp, store
+        db = os.path.join(TMP, "mcp-cache.db")
+        con = sqlite3.connect(db)
+        con.executescript("CREATE TABLE IF NOT EXISTS a(id INTEGER PRIMARY KEY, x TEXT, y TEXT);")
+        con.close()
+        store.upsert({"name": "mcp-cache", "driver": "sqlite", "path": db}, "")
+        store.save_settings({"mcp": {"connections": "*"}})
+        calls, real = [], engine.execute
+        engine.execute = lambda *a, **k: calls.append(a[1]) or real(*a, **k)
+        try:
+            first = mcp.t_describe({"connection": "mcp-cache", "table": "a"})
+            cold = len(calls)
+            self.assertEqual(mcp.t_describe({"connection": "mcp-cache", "table": "a"}), first)
+            self.assertGreater(cold, 0)
+            self.assertLessEqual(len(calls) - cold, 2)               # warm path: ≤ 2 statements (here 0)
+            old, mcp.SCHEMA_CAP = mcp.SCHEMA_CAP, 2
+            try:
+                text, _ = mcp.read_resource("rowbase://schema/mcp-cache")
+            finally:
+                mcp.SCHEMA_CAP = old
+        finally:
+            engine.execute = real
+            mcp._cache.clear()
+            engine.reset_pool()
+        self.assertIn("columns[2]", text)
+        self.assertIn("truncated: true", text)
+
+
 if __name__ == "__main__":
     unittest.main()

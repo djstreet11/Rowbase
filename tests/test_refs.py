@@ -65,7 +65,15 @@ class Resolve(unittest.TestCase):
         self.assertEqual(r["matches"], [{"table": table, "pk": "Ref", "label": "Kyiv, warehouse 4" if driver == "postgres" else "K-7"}])
         self.assertEqual(r["how"], "name")
         self.assertEqual(refs.resolve(ro, ADDR, table="Doc", column="SenderAddress")["how"], "learned")
-        self.assertEqual(refs.resolve(ro, "00000000-0000-0000-0000-000000000001")["matches"], [])
+        miss = "00000000-0000-0000-0000-000000000001"
+        self.assertEqual(refs.resolve(ro, miss)["matches"], [])
+        calls, real = [], engine.execute
+        engine.execute = lambda *a, **k: calls.append(a) or real(*a, **k)
+        try:
+            again = refs.resolve(ro, miss.upper())          # cached miss: no catalog or lookup statements
+        finally:
+            engine.execute = real
+        self.assertEqual((again["matches"], again.get("cached"), calls), ([], True, []))
         with self.assertRaises(QueryError):
             refs.resolve(ro, "x' OR 1=1 --")
         if driver == "mysql":

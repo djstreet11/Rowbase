@@ -22,6 +22,8 @@ All notable changes to Rowbase. Versions apply to the native macOS app, the one-
 - Large results stream instead of being buffered: exports of millions of rows run in constant memory, and the native
   app stops reading at the row cap.
 - Release builds run only after the full test suite passes.
+- MCP caches `tables` / `describe` / the schema resource for 60 s; `rowbase://schema/<connection>` is capped at
+  2 000 columns with a `truncated` marker; an unresolved UUID in `find_ref` is not rescanned for 10 minutes.
 ### Fixed
 - Web UI: sorting after staging edits or deletes no longer applies them to other rows.
 - Following a foreign key or implicit reference into a `BINARY(16)` key or a leading-zero text key (`00123`) finds the row.

@@ -98,6 +98,23 @@ def _conn(name, database=None, write=False):
     return c
 
 
+CACHE_TTL, SCHEMA_CAP = 60, 2000
+_cache = {}
+
+
+def _cached(c, kind, arg, fn):
+    """Catalog reads are 4+ statements each; agents repeat them within a task. Short TTL so DDL shows up soon."""
+    key, now = (c.get("id") or c.get("name"), c.get("database"), kind, arg), time.monotonic()
+    hit = _cache.get(key)
+    if hit and now - hit[0] < CACHE_TTL:
+        return hit[1]
+    value = fn()
+    if len(_cache) > 256:
+        _cache.clear()
+    _cache[key] = (now, value)
+    return value
+
+
 def _fmt(cols, rows, fmt, name="rows"):
     if fmt == "toon":
         return toon.table(name, cols, rows)
@@ -140,14 +157,15 @@ def t_databases(a):
 
 
 def t_tables(a):
-    f = (a.get("filter") or "").lower()
-    rows = [[t["name"], t["kind"], t["rows"]] for t in engine.tables(_conn(a["connection"], a.get("database")), pooled=True)
+    f, c = (a.get("filter") or "").lower(), _conn(a["connection"], a.get("database"))
+    rows = [[t["name"], t["kind"], t["rows"]] for t in _cached(c, "tables", None, lambda: engine.tables(c, pooled=True))
             if f in t["name"].lower()]
     return toon.table("tables", ["name", "kind", "approx_rows"], rows)
 
 
 def t_describe(a):
-    info = engine.table_info(_conn(a["connection"], a.get("database")), a["table"])
+    c = _conn(a["connection"], a.get("database"))
+    info = _cached(c, "describe", a["table"], lambda: engine.table_info(c, a["table"]))
     cols = [[c["name"], c["type"], "yes" if c["nullable"] else "no", c["key"] or None, c["default"],
              f"{c['fk']['table']}.{c['fk']['column']}" if c["fk"] else None, c["comment"] or None] for c in info["columns"]]
     out = [toon.table("columns", ["name", "type", "nullable", "key", "default", "fk", "comment"], cols),
@@ -404,8 +422,9 @@ def read_resource(uri):
     if uri.startswith("rowbase://schema/"):
         c = _conn(uri.split("/", 3)[3])
         drv = engine.dialect(c)
-        res = engine.execute(c, drv.search_sql("%"), limit=20000, trusted=True, pooled=True)
-        return toon.table("columns", ["table", "column", "type"], res["rows"]), "text/plain"
+        res = _cached(c, "schema", None, lambda: engine.execute(c, drv.search_sql("%"), limit=SCHEMA_CAP, trusted=True, pooled=True))
+        more = f"\ntruncated: true\nhint: first {SCHEMA_CAP} columns only; use tables / search_schema / describe" if res["truncated"] else ""
+        return toon.table("columns", ["table", "column", "type"], res["rows"]) + more, "text/plain"
     raise QueryError(f"Unknown resource {uri}")
 
 

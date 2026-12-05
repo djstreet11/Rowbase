@@ -40,7 +40,7 @@ claude mcp add rowbase -- /path/to/rowbase mcp                       # Claude Co
 | `apply_changes` | Only when writes are allowed |
 
 Tool sets: **full** (all above) or **minimal** (`guide`, `connections`, `tables`, `describe`, `query`) for small contexts.
-Resources: `rowbase://guide`, `rowbase://connections`, `rowbase://schema/<connection>`. Prompts: `setup`, `explore`.
+Resources: `rowbase://guide`, `rowbase://connections`, `rowbase://schema/<connection>`. Catalog reads (`tables`, `describe`, schema) are cached for 60 s, so DDL changes show up after a minute; the schema resource stops at 2 000 columns (`truncated: true`). Prompts: `setup`, `explore`.
 
 ## Output format: TOON
 Results default to [TOON](https://toonformat.dev) — a token-oriented notation; tables cost roughly 40% fewer tokens than JSON:
