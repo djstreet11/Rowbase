@@ -1575,6 +1575,26 @@ function cmDriver() {
   $('#cmForm .net').hidden = lite;
   $('#cmForm .file').hidden = !lite;
   cf('port').placeholder = d === 'postgres' ? '5432' : '3306';
+  cmTls();
+}
+// TLS picker over `options` (drivers.tls is the reference): reads any alias, writes sslmode/sslrootcert (accepted by both drivers)
+const TLS_KEYS = {mysql: ['ssl-mode', 'sslmode'], postgres: ['sslmode']};
+const TLS_MODES = {mysql: {disabled: 'disable', preferred: 'prefer', required: 'require', 'verify-identity': 'verify-full'}, postgres: {allow: 'prefer'}};
+function cmTls() {
+  const d = cf('driver').value, o = CM.options || {};
+  const raw = (TLS_KEYS[d] || []).map(k => o[k]).find(v => v);
+  const m = raw ? String(raw).toLowerCase().replace(/_/g, '-') : '';
+  const mode = TLS_MODES[d]?.[m] || m;
+  cf('tls').value = [...cf('tls').options].some(x => x.value === mode) ? mode : '';
+  cf('tls').options[0].textContent = d === 'postgres' ? 'Default (off)' : 'Default (prefer)';
+  cf('tlsCa').value = o['ssl-ca'] || o.sslrootcert || '';
+  $('#cfCaRow').hidden = !cf('tls').value.startsWith('verify');
+}
+function cmSetOpt(drop, key, v) {
+  const o = {...CM.options};
+  [...drop, key].forEach(k => delete o[k]);
+  if (v) o[key] = v;
+  CM.options = Object.keys(o).length ? o : null;
 }
 function cmLoad(c) {
   CM.id = c?.id || null;
@@ -1719,6 +1739,8 @@ $('#cmX').onclick = $('#cmCancel').onclick = () => $('#connDlg').close();
 $('#cmForm').onsubmit = e => { e.preventDefault(); cmSave(); };
 $('#cmDel').onclick = cmDelete;
 cf('driver').onchange = cmDriver;
+cf('tls').onchange = () => { cmSetOpt(['ssl-mode'], 'sslmode', cf('tls').value); cmTls(); };
+cf('tlsCa').oninput = () => cmSetOpt(['ssl-ca'], 'sslrootcert', cf('tlsCa').value.trim());
 cf('ro').onchange = () => ($('#cmWarn').hidden = cf('ro').checked);
 cf('color').oninput = () => cf('color').setAttribute('data-on', '');
 $('#cf_colorX').onclick = () => cf('color').removeAttribute('data-on');

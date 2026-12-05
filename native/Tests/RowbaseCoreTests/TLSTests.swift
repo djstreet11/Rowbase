@@ -21,6 +21,19 @@ import Testing
         }
     }
 
+    /// Connection-form picker: reads any alias, writes `sslmode`/`sslrootcert`, keeps unrelated options.
+    @Test func formSetting() throws {
+        let o = ["ssl-mode": "VERIFY_IDENTITY", "ssl-ca": "/a.pem", "charset": "utf8mb4"]
+        #expect(TLS.explicitMode(driver: "mysql", options: o) == .verifyFull)
+        #expect(TLS.explicitMode(driver: "postgres", options: o) == nil)
+        #expect(TLS.explicitMode(driver: "mysql", options: ["ssl-mode": "sometimes"]) == nil)
+        #expect(TLS.caFile(o) == "/a.pem")
+        let w = TLS.setting(TLS.setting(o, mode: .require), ca: "/b.pem")
+        #expect(w == ["sslmode": "require", "sslrootcert": "/b.pem", "charset": "utf8mb4"])
+        #expect(try TLS.parse(driver: "postgres", options: w, socket: nil) == (.require, "/b.pem"))
+        #expect(TLS.setting(TLS.setting(["sslmode": "require"], mode: nil), ca: "") == nil)
+    }
+
     /// Local PostgreSQL over TCP has TLS off: prefer falls back to plain text, require fails.
     @Test func postgresTCP() async throws {
         let c = { (m: String) in Connection(driver: "postgres", host: "127.0.0.1", port: 5432, database: "postgres", user: NSUserName(), options: ["sslmode": m]) }

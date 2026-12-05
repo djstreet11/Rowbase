@@ -78,7 +78,7 @@ console results wrapped as `SELECT * FROM (<sql>) AS rb_f WHERE …`) and the **
 joins, columns/aggregates with implicit GROUP BY, conditions, sort, limit, live SQL, "Edit as SQL").
 
 ### 2.6 Known gaps
-- Web UI and MCP have no query cancel; no TLS picker in the connection forms (options only via URL); PostgreSQL defaults to
+- Web UI and MCP have no query cancel; PostgreSQL defaults to
   `disable`, not libpq's `prefer`. SSH is key/agent only. Python streams SELECTs (MySQL SSCursor, PG
   `DECLARE` cursor, 2000-row batches); Swift stops at the cap (PG `DECLARE`, MySQLNIO `onRow` keeping cap+1 rows).
 - Web: console results sort client-side (current page only); table tabs sort on the server. Grid is windowed above 200 rows.
@@ -169,7 +169,9 @@ Deferred; keep contracts (§5) portable.
   (default) / REQUIRED / VERIFY_CA / VERIFY_IDENTITY, CA `ssl-ca` (or `sslrootcert`); PostgreSQL `sslmode` disable (default) / allow / prefer /
   require / verify-ca / verify-full, CA `sslrootcert`. prefer falls back to plain text, require encrypts without verifying, verify-ca checks
   the chain, verify-full also the host name; unknown values are an error; a unix socket never uses TLS. Native MySQL checks `Ssl_cipher`
-  after connect because MySQLNIO silently stays in plain text.
+  after connect because MySQLNIO silently stays in plain text. Both connection forms have a TLS picker (Default / Disable / Prefer /
+  Require / Verify CA / Verify full + CA file): it reads any alias and writes `sslmode` / `sslrootcert` (valid for both drivers),
+  dropping `ssl-mode` / `ssl-ca`; other options are kept; untouched picker = options unchanged.
 - SSH: tunnels through the system `ssh` (`-N -L 127.0.0.1:<free>:<target>`, BatchMode, key/agent); URL form `?ssh=user@host:port`.
 - History JSONL: `{"ts","conn"(id),"connName","sql","source","rows"|"error","elapsed","affected"?,"db"?}` (`db` only when it differs from the
   saved connection's); file 0600, past 2 MB trimmed to the last 2000 lines atomically. Pinned by `tests/history_vectors.json`.

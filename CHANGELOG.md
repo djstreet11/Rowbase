@@ -16,6 +16,7 @@ All notable changes to Rowbase. Versions apply to the native macOS app, the one-
 - `secrets.json` and `history.jsonl` are written atomically with mode 0600; the native app trims history the same way.
 ### Added
 - MySQL TLS in the Python track (`ssl-mode` / `sslmode`, `ssl-ca`), one TLS contract for both tracks.
+- TLS mode picker (Default … Verify full, CA file) in the web and native connection forms.
 - MCP statements are recorded in the shared history with source `mcp:<tool>`.
 - Web UI: windowed result grid (thousands of rows stay fast); header sort on table tabs sorts on the server (`ORDER BY`).
 ### Changed

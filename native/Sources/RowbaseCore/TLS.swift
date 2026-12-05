@@ -30,6 +30,32 @@ public enum TLS {
         return (m, ca)
     }
 
+    /// Mode set explicitly in `options` for the connection form's picker; nil = none (driver default) or unrecognised.
+    public static func explicitMode(driver: String, options: [String: String]?) -> Mode? {
+        let drv = aliases[driver] ?? driver
+        guard let k = keys[drv], let raw = k.mode.lazy.compactMap({ options?[$0] }).first(where: { !$0.isEmpty }) else { return nil }
+        return modes[drv]?[raw.lowercased().replacingOccurrences(of: "_", with: "-")]
+    }
+
+    /// CA file from `options` under any accepted key.
+    public static func caFile(_ options: [String: String]?) -> String? {
+        ["ssl-ca", "sslrootcert"].lazy.compactMap { options?[$0] }.first { !$0.isEmpty }
+    }
+
+    /// Form write (same rule as the web UI): keys `sslmode` / `sslrootcert`, accepted by both drivers, replace every alias.
+    /// nil mode = driver default (key removed).
+    public static func setting(_ options: [String: String]?, mode: Mode?) -> [String: String]? {
+        var o = options ?? [:]
+        o["ssl-mode"] = nil; o["sslmode"] = mode?.rawValue
+        return o.isEmpty ? nil : o
+    }
+
+    public static func setting(_ options: [String: String]?, ca: String) -> [String: String]? {
+        var o = options ?? [:]
+        o["ssl-ca"] = nil; o["sslrootcert"] = ca.isEmpty ? nil : ca
+        return o.isEmpty ? nil : o
+    }
+
     public static func parse(_ c: Connection) throws -> (mode: Mode, ca: String?) {
         try parse(driver: c.driver, options: c.options, socket: c.socket)
     }

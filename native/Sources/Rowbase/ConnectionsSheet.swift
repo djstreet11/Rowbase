@@ -114,6 +114,29 @@ struct ConnectionsSheet: View {
             }
             if draft.dialect != .sqlite {
                 Section {
+                    Picker("TLS", selection: Binding(get: { TLS.explicitMode(driver: draft.driver, options: draft.options) },
+                                                     set: { draft.options = TLS.setting(draft.options, mode: $0) })) {
+                        Text(draft.dialect == .postgres ? "Default (off)" : "Default (prefer)").tag(TLS.Mode?.none)
+                        Text("Disable").tag(TLS.Mode?.some(.disable))
+                        Text("Prefer").tag(TLS.Mode?.some(.prefer))
+                        Text("Require").tag(TLS.Mode?.some(.require))
+                        Text("Verify CA").tag(TLS.Mode?.some(.verifyCA))
+                        Text("Verify full").tag(TLS.Mode?.some(.verifyFull))
+                    }
+                    if [.verifyCA, .verifyFull].contains(TLS.explicitMode(driver: draft.driver, options: draft.options)) {
+                        HStack {
+                            TextField("CA file", text: Binding(get: { TLS.caFile(draft.options) ?? "" },
+                                                               set: { draft.options = TLS.setting(draft.options, ca: $0) }),
+                                      prompt: Text("system trust store if empty"))
+                            Button("Choose…") { chooseCA() }
+                        }
+                    }
+                } footer: {
+                    if !(draft.socket ?? "").isEmpty {
+                        Text("Not used over a unix socket.").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Section {
                     Toggle("SSH tunnel", isOn: Binding(get: { draft.ssh != nil },
                                                        set: { draft.ssh = $0 ? (draft.ssh ?? SSHConfig(host: "")) : nil }))
                     if draft.ssh != nil {
@@ -216,6 +239,12 @@ struct ConnectionsSheet: View {
         p.canChooseFiles = true; p.canChooseDirectories = false; p.showsHiddenFiles = true
         p.directoryURL = URL(fileURLWithPath: NSString(string: "~/.ssh").expandingTildeInPath)
         if p.runModal() == .OK, let u = p.url { draft.ssh?.identityFile = (u.path as NSString).abbreviatingWithTildeInPath }
+    }
+
+    private func chooseCA() {
+        let p = NSOpenPanel()
+        p.canChooseFiles = true; p.canChooseDirectories = false; p.showsHiddenFiles = true
+        if p.runModal() == .OK, let u = p.url { draft.options = TLS.setting(draft.options, ca: u.path) }
     }
 
     private func choose() {
