@@ -175,4 +175,5 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
 - Browser pane scales unpredictably → verify UI via `javascript_tool` DOM state; screenshots only for visuals. Always browser-test delegated UI
   (delegation worked well for a large mechanical frontend rewrite against a fixed API contract).
   Delegated native UI: add a snapshot hook that drives the real code path (e.g. `ROWBASE_SNAPSHOT_SAVE`) and check the DB.
+- `swift test` once hung idle (0% CPU, all DBs fine) right after the Python suite; a rerun passed in 15 s → run it under `perl -e 'alarm 300; …'`.
 - Shell: safety hook blocks `rm` on `$VAR/...` globs (use literal paths or `"${VAR:?}"`); don't `pkill -f <pattern>` from a command containing it.
