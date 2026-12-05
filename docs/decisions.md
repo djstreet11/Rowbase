@@ -2,6 +2,15 @@
 
 Newest on top. Format: Context | Decision | Alternatives | Consequences.
 
+## 2026-12-05 — Signed release checksums (task 17)
+Decision: `SHA256SUMS` is signed with the existing Sparkle Ed25519 key (`sign_update -p` in the macOS `publish` job) →
+`SHA256SUMS.sig`; `rowbase update` verifies it with a ~90-line stdlib Ed25519 (`rowbase/ed25519.py`, RFC 8032 vector +
+a real `sign_update` vector in tests) and refuses unsigned releases. `install.sh` ships as a release asset with
+`ROWBASE_TAG` pinned; it checks the checksum always and the signature when openssl ≥ 3 exists.
+Why: one key and one secret to guard; no new dependency (PyPI `cryptography`/minisign rejected: stdlib-first, extra tool).
+Rejected: signing in Python on Linux (Sparkle's exported key format would have to be re-implemented); optional signature
+check (stripping the `.sig` would bypass it).
+
 ## 2026-12-05 — MySQL sql_mode: strip NO_BACKSLASH_ESCAPES, honour ANSI_QUOTES
 Context: guard scanner and `lit()` assumed backslash escapes; with `NO_BACKSLASH_ESCAPES` a forbidden call could hide after `'a\'` and edited values with `\` were stored doubled. Under `ANSI_QUOTES` (and always for backticks) `\` does not escape inside identifiers — a real guard bypass (`` `a\`, SLEEP(5) AS `b` ``).
 Decision: sessions drop `NO_BACKSLASH_ESCAPES` (read once per session, again after a `SET` on RW); `ANSI_QUOTES` is kept and the guard re-runs with `ansi=True` once the session reports it. Vectors: `ansi_quotes` section in `guard_vectors.json`.
@@ -26,7 +35,7 @@ CLAUDE.md). | Consequences: `learn` skill rewritten to target CLAUDE.md + progre
 ## 2026-10-05 — Auto-update: Sparkle 2 for the app, `rowbase update` for one-file binaries (design, docs/UPDATES.md)
 Context: user wants the Claude/PhpStorm flow — Check for Updates → Install → relaunch. Decision: native app uses Sparkle 2
 (MIT) with an EdDSA-signed appcast published as a GitHub release asset (`releases/latest/download/appcast.xml`), update
-payload = zipped app; one-file binaries self-replace via `rowbase update` (SHA-256 from `SHA256SUMS`); pip installs only get
+payload = zipped app; one-file binaries self-replace via `rowbase update` (SHA-256 from `SHA256SUMS`, signed since task 17); pip installs only get
 the upgrade command. GitHub Releases is the single source of truth, no own server, opt-out `ROWBASE_NO_UPDATE_CHECK`.
 Alternatives: home-grown updater (re-implements atomic replace, admin auth, relaunch — rejected), Homebrew cask only (not
 one-click), Mac App Store (sandbox breaks ssh/Keychain sharing). Consequences: EdDSA private key = critical secret (GitHub

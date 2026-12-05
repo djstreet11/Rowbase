@@ -36,13 +36,16 @@ See docs/RELEASING.md for the full guide. Key facts:
   across several runs — a pattern once matched another run's "completed").
 
 ## Auto-update assets (docs/UPDATES.md)
-- release.sh also makes `native/dist/Rowbase-<v>.zip` (Sparkle payload, `ditto --keepParent`); publish job adds `SHA256SUMS`.
+- release.sh also makes `native/dist/Rowbase-<v>.zip` (Sparkle payload, `ditto --keepParent`); publish job (macOS) adds `SHA256SUMS`,
+  `SHA256SUMS.sig` (same secret, `sign_update -p`, self-verified against `update.PUBKEY`; no secret → job fails) and
+  `install.sh` with `ROWBASE_TAG` pinned. Rotating the Sparkle key = also change `update.PUBKEY` and `PUBKEY` in install.sh (SPKI form).
 - `dmg` job signs the zip with secret `SPARKLE_ED_PRIVATE_KEY` (Sparkle `sign_update --ed-key-file -`, tools pinned by
   `SPARKLE_VERSION`) and runs `packaging/appcast.py`, merging the previous feed from `releases/latest/download/appcast.xml`.
   No secret → warning, no appcast. `sparkle:version` = build number (`git rev-list --count HEAD`) — must keep growing.
 
 - `rowbase update` e2e (verified 2026-10-05 on a real Nuitka linux-x64 build): build twice (temporarily bump
-  `rowbase/__init__.py`, revert!), serve a fake release dir (`latest` JSON + asset + SHA256SUMS) and point
+  `rowbase/__init__.py`, revert!), serve a fake release dir (`latest` JSON + asset + SHA256SUMS + `.sig` — sign with a throwaway seed via
+  `sign_update -p --ed-key-file` and patch `update.PUBKEY`) and point
   `ROWBASE_UPDATE_URL` at it; CLI `rowbase update -y` and the web UI button (Playwright) both swap the binary and the UI
   re-execs on the same port. A one-file build takes ~6 min in the cloud container (no ccache).
 
