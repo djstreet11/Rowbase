@@ -111,7 +111,7 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
   Native app embeds the one-file CLI for MCP.
 
 ## Commands
-- Python: venv `.venv` (`pip install -e .`), CLI `.venv/bin/rowbase`. Tests: `python -m unittest discover -s tests -t .` (PG/MySQL auto-skip)
+- Python: venv `.venv` (`pip install -e .`), CLI `.venv/bin/rowbase`; CI matrix 3.10/3.12/3.14 (uv has 3.10–3.14 for local runs). Tests: `python -m unittest discover -s tests -t .` (PG/MySQL auto-skip)
   after any Python change; `node --check rowbase/static/app.js` + `run-ui` click-through after frontend changes.
 - Swift: `swift test` in `native/` after any change there or in `tests/*_vectors.json`; CI skips its PG/MySQL cases (no servers
   on the macOS runner) — run them locally before tagging. Build/snapshot: `native-app` skill. Release: `release` skill.
@@ -120,7 +120,7 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
 ## Conventions
 - Code, comments, docs, commits and UI strings in English.
 - Never weaken the RO layers (driver single-statement, guard, READ ONLY tx + rollback, sqlite `mode=ro`) without an explicit request;
-  any guard change needs vectors in `tests/guard_vectors.json` (both suites read it; MySQL cases include `/*! … */`, `/*M! … */`).
+  any guard change needs vectors in `tests/guard_vectors.json` (CI enforces it; `[no-vectors]` in a commit message for a neutral refactor; both suites read it; MySQL cases include `/*! … */`, `/*M! … */`).
   Cross-track behaviour is pinned by shared JSON vectors — use that for new shared formats.
 - Secrets: never in `connections.json`/history/logs. Keychain service `rowbase`, account = conn id.
 - Contracts (SPEC §5) are shared with the native app: change deliberately and update SPEC. A behaviour in both tracks without a

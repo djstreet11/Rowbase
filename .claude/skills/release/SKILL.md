@@ -27,7 +27,7 @@ See docs/RELEASING.md for the full guide. Key facts:
 
 ## GitHub release (verified 2026-10-04, v0.2.0)
 - Before tagging: CI green on `main`; `cd native && swift test` locally with PostgreSQL and MariaDB running (CI skips those);
-  all five version strings equal. release.yml runs ci.yml first and gates onefile/dmg/pypi on it.
+  `python3 packaging/check_versions.py [--tag vX.Y.Z]` passes (CI runs it, with `--tag` on tags). release.yml runs ci.yml first and gates onefile/dmg/pypi on it.
 - Bump `rowbase/__init__.py`, `pyproject.toml`, `native/VERSION` and BOTH versions in `server.json` together → commit →
   `git tag -a vX.Y.Z` → push main + tag. The `pypi` job fails if pyproject version ≠ tag.
 - .github/workflows/release.yml builds Linux x64/arm64, Windows x64 (doctor runs on the runner), macOS arm64 one-files + DMG
