@@ -1,6 +1,7 @@
 name: Release
 # Tag vX.Y.Z (or run manually) → one-file binaries for Linux/Windows/macOS + the native macOS DMG, attached to a GitHub release,
-# plus the auto-update assets: Rowbase-<v>.zip, appcast.xml (Sparkle, EdDSA-signed) and SHA256SUMS — docs/UPDATES.md.
+# plus the auto-update assets: Rowbase-<v>.zip, appcast.xml (Sparkle, EdDSA-signed), SHA256SUMS + SHA256SUMS.sig (same key)
+# and install.sh pinned to the tag — docs/UPDATES.md.
 on:
   push: {tags: ["v*"]}
   workflow_dispatch:
@@ -103,12 +104,26 @@ jobs:
   publish:
     if: startsWith(github.ref, 'refs/tags/')
     needs: [onefile, dmg]
-    runs-on: ubuntu-latest
+    runs-on: macos-15   # sign_update is a macOS binary
     permissions: {contents: write}
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with: {path: out, merge-multiple: true}
-      - name: Checksums (verified by `rowbase update`)
-        run: cd out && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - name: install.sh pinned to this tag (README → releases/latest/download/install.sh)
+        run: sed 's/ROWBASE_TAG:-latest/ROWBASE_TAG:-'"$GITHUB_REF_NAME"'/' packaging/install.sh > out/install.sh && grep -q "ROWBASE_TAG:-$GITHUB_REF_NAME" out/install.sh
+      - name: Signed checksums (verified by `rowbase update` and install.sh; same EdDSA key as Sparkle)
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+          SPARKLE_VERSION: "2.10.0"
+        run: |
+          test -n "$SPARKLE_ED_PRIVATE_KEY" || { echo "::error::SPARKLE_ED_PRIVATE_KEY not set — clients refuse unsigned SHA256SUMS"; exit 1; }
+          cd out && shasum -a 256 -- * > SHA256SUMS && cat SHA256SUMS
+          curl -fsSL "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz" \
+            | tar xJ -C "$RUNNER_TEMP" ./bin/sign_update
+          printf '%s' "$SPARKLE_ED_PRIVATE_KEY" | "$RUNNER_TEMP/bin/sign_update" -p --ed-key-file - SHA256SUMS > SHA256SUMS.sig
+          cd .. && python3 -c "import base64,re; from rowbase import ed25519; \
+            k = re.search(r'PUBKEY = \"([^\"]+)', open('rowbase/update.py').read())[1]; \
+            assert ed25519.verify(base64.b64decode(k), open('out/SHA256SUMS','rb').read(), base64.b64decode(open('out/SHA256SUMS.sig').read())), 'bad signature'"
       - uses: softprops/action-gh-release@v2
         with: {files: "out/*", generate_release_notes: true}

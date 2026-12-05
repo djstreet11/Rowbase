@@ -110,8 +110,9 @@ release-notes window, scheduled background checks, phased rollout, "skip this ve
 - **`rowbase update [--check] [-y]`** (explicit command → ignores the opt-out)
   - `--check`: prints `Rowbase 0.2.4 → 0.3.0 available` / `up to date`; exit code 0/10 for scripts.
   - `onefile`: download the asset for this OS/arch (`rowbase-<os>-<arch>[.exe]`) next to the binary as `.new`, verify
-    SHA-256 against `SHA256SUMS` from the same release (CI publishes it; later also a minisign/EdDSA signature with the
-    same key as Sparkle), `chmod +x`, run `<new> --version` as a smoke test, then atomic `os.replace`. Windows can't
+    SHA-256 against `SHA256SUMS` from the same release, whose Ed25519 signature `SHA256SUMS.sig` must verify against
+    `update.PUBKEY` (= Sparkle's `SUPublicEDKey`; CI signs with `sign_update -p`; stdlib verifier `rowbase/ed25519.py`;
+    unsigned or tampered → refused), `chmod +x`, run `<new> --version` as a smoke test, then atomic `os.replace`. Windows can't
     overwrite a running .exe → rename current to `.old`, move new in place, delete `.old` on next start.
     Directory not writable → print the manual command, never sudo.
   - `pipx` / `uv` / `pip` → print `pipx upgrade rowbase-db` / `uv tool upgrade rowbase-db` / `pip install -U rowbase-db`
@@ -127,7 +128,8 @@ release-notes window, scheduled background checks, phased rollout, "skip this ve
 ## 4. Privacy & safety
 - The only network request is an anonymous GET to GitHub (api.github.com / github.com release assets). No telemetry,
   no IDs, no DB info. Documented in README → "Updates".
-- Integrity: app = EdDSA (Sparkle) + Apple signature when available; binaries = HTTPS + SHA-256 (+ signature later).
+- Integrity: app = EdDSA (Sparkle) + Apple signature when available; binaries = HTTPS + SHA-256 from an EdDSA-signed `SHA256SUMS`;
+  `install.sh` is a release asset pinned to its tag and checks the same checksum (+ signature with openssl ≥ 3) before running anything.
 - An update never touches `connections.json`, history, Keychain items or settings; schema migrations (if ever) are
   forward-only and run on first start of the new version.
 - Downgrade is manual (old DMG / binary from Releases).

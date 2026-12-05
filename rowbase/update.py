@@ -3,6 +3,7 @@
 Source of truth: the latest GitHub release. One anonymous GET, cached for a day in <config>/update.json; no telemetry.
 Opt-out: ROWBASE_NO_UPDATE_CHECK=1 or settings.json {"updates": {"check": false}} (explicit `rowbase update` still works).
 """
+import base64
 import hashlib
 import json
 import os
@@ -13,11 +14,13 @@ import sys
 import time
 import urllib.request
 
-from . import __version__, store
+from . import __version__, ed25519, store
 
 REPO = "djstreet11/Rowbase"
 API = os.environ.get("ROWBASE_UPDATE_URL", f"https://api.github.com/repos/{REPO}/releases/latest")
 TTL = 24 * 3600
+# Sparkle's EdDSA key (SUPublicEDKey in native/scripts/bundle.sh): CI signs SHA256SUMS with it → SHA256SUMS.sig.
+PUBKEY = "UkOKTzt1PkcCC7qWiHHgHptn0b4yowWM392/i3/yVVo="
 
 
 def vtuple(v):
@@ -114,7 +117,7 @@ def check(force=False, timeout=3):
 
 
 def self_update(info=None, target=None, log=lambda s: None):
-    """Replace the one-file binary with the latest release asset (SHA-256 verified, smoke-tested). Returns the new version."""
+    """Replace the one-file binary with the latest release asset (signed SHA256SUMS, SHA-256 verified, smoke-tested). Returns the new version."""
     info = info or latest(force=True, timeout=10)
     if not info:
         raise RuntimeError("Could not reach GitHub to check for updates.")
@@ -122,9 +125,16 @@ def self_update(info=None, target=None, log=lambda s: None):
     if not target:
         raise RuntimeError(f"Not a one-file binary — update with: {HOW[install_kind()]}")
     name, assets = asset_name(), info.get("assets", {})
-    if name not in assets or "SHA256SUMS" not in assets:
-        raise RuntimeError(f"Release {info['version']} has no {name} (or SHA256SUMS) — download it manually: {info.get('notes_url')}")
-    sums = dict(reversed(l.split(None, 1)) for l in _fetch(assets["SHA256SUMS"], 30).decode().splitlines() if l.strip())
+    if not {name, "SHA256SUMS", "SHA256SUMS.sig"} <= assets.keys():
+        raise RuntimeError(f"Release {info['version']} has no {name} (or SHA256SUMS/.sig) — download it manually: {info.get('notes_url')}")
+    raw = _fetch(assets["SHA256SUMS"], 30)
+    try:
+        good = ed25519.verify(base64.b64decode(PUBKEY), raw, base64.b64decode(_fetch(assets["SHA256SUMS.sig"], 30).strip(), validate=True))
+    except ValueError:
+        good = False
+    if not good:
+        raise RuntimeError("SHA256SUMS signature does not verify — update aborted, nothing changed.")
+    sums = dict(reversed(l.split(None, 1)) for l in raw.decode().splitlines() if l.strip())
     want = (sums.get(name) or sums.get("*" + name) or "").lower()
     if not want:
         raise RuntimeError(f"SHA256SUMS has no entry for {name}")

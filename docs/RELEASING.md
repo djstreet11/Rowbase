@@ -24,7 +24,8 @@ Ad-hoc builds run on this Mac. On other Macs Gatekeeper blocks them (right-click
    submits it to Apple's notary service, waits, staples the ticket and runs `spctl --assess`.
 
 ## Auto-update key (Sparkle EdDSA) — one-time, done by the developer
-Each tagged release publishes `Rowbase-<v>.zip`, `SHA256SUMS` and — once this key exists — `appcast.xml` (docs/UPDATES.md).
+Each tagged release publishes `Rowbase-<v>.zip`, `appcast.xml`, `SHA256SUMS` + `SHA256SUMS.sig` and a tag-pinned `install.sh` (docs/UPDATES.md).
+The key is required: without it the `publish` job fails, because `rowbase update` and `install.sh` refuse unsigned checksums.
 1. Download the Sparkle tools (same version as `SPARKLE_VERSION` in .github/workflows/release.yml), e.g.
    `curl -L https://github.com/sparkle-project/Sparkle/releases/download/2.10.0/Sparkle-2.10.0.tar.xz | tar xJ -C ~/sparkle`.
 2. `~/sparkle/bin/generate_keys` → stores the private key in your login Keychain and prints the **public** key

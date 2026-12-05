@@ -45,7 +45,7 @@ Grab the latest from **[Releases](https://github.com/djstreet11/Rowbase/releases
 | macOS (native app) | `Rowbase-x.y.z.dmg` | open, drag to Applications |
 | macOS (one file) | `rowbase-macos-arm64` | `chmod +x rowbase-macos-arm64 && ./rowbase-macos-arm64` |
 | Ubuntu / Debian | `rowbase_x.y.z_amd64.deb` / `_arm64.deb` | double-click → *Install* (or `sudo apt install ./rowbase_*.deb`), then start **Rowbase** from the apps menu |
-| Linux, no root | one command | `curl -fsSL https://raw.githubusercontent.com/djstreet11/Rowbase/main/packaging/install.sh \| sh` — installs to `~/.local/bin` + apps menu |
+| Linux, no root | one command | `curl -fsSL https://github.com/djstreet11/Rowbase/releases/latest/download/install.sh \| sh` — installs to `~/.local/bin` + apps menu; the script is pinned to its release and verifies the signed checksum before running anything |
 | Linux x64 / arm64 (one file) | `rowbase-linux-x64` / `-arm64` | `chmod +x rowbase-linux-* && ./rowbase-linux-x64` (Ubuntu 20.04+, Debian 10+, RHEL 8+) |
 | Windows 10 / 11 | `rowbase-windows-x64.exe` | double-click |
 
