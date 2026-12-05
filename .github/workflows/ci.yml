@@ -4,8 +4,31 @@ on:
   pull_request:
   workflow_call:   # release.yml runs these jobs first and gates every build/publish job on them
 jobs:
+  checks:   # fast repo-level checks, no services
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 0}
+      - name: Version strings agree (and match the tag on a release)
+        run: python3 packaging/check_versions.py ${{ startsWith(github.ref, 'refs/tags/') && format('--tag {0}', github.ref_name) || '' }}
+      - name: Frontend parses
+        run: node --check rowbase/static/app.js
+      - name: A guard change comes with vectors (tests/guard_vectors.json is read by both suites)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "no base commit to diff against — skipped"; exit 0; fi
+          files="$(git diff --name-only "$BASE" HEAD)"
+          if echo "$files" | grep -qE '^(rowbase/guard\.py|native/Sources/RowbaseCore/Guard\.swift)$' && ! echo "$files" | grep -qx tests/guard_vectors.json \
+             && ! git log --format=%B "$BASE..HEAD" | grep -qF '[no-vectors]'; then
+            echo "::error::guard.py / Guard.swift changed without tests/guard_vectors.json — add vectors, or put [no-vectors] in a commit message for a behaviour-neutral change"; exit 1; fi
+          echo "ok"
   python:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: {python: ["3.10", "3.12", "3.14"]}   # requires-python >=3.10; 3.12 = the one-file builds
     services:
       postgres:
         image: postgres:16
@@ -20,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
-        with: {python-version: "3.12"}
+        with: {python-version: "${{ matrix.python }}"}
       - run: pip install -e .
       - run: python -m unittest discover -s tests -t . -v
         env:
