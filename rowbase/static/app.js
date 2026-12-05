@@ -464,7 +464,7 @@ async function loadTable(t) {
 }
 
 async function runTable(t) {
-  if (pendCount(t) && !confirm(`Discard ${plural(pendCount(t), 'unsaved change')}?`)) return;
+  if (pendCount(t) && !confirm(`Discard ${plural(pendCount(t), 'unsaved change')}?`)) return false;
   t.pend = null;
   const sql = tableSql(t);
   $('.sqlline', t.el).textContent = sql.replace(/\n/g, ' ');
@@ -627,27 +627,67 @@ function renderResult(t) {
     el.innerHTML = `<table class="grid tp"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>` + (r.rows.length ? '' : '<div class="empty">Empty</div>');
     return;
   }
-  const s = t.sort, p = t.pend, edits = p?.set || {}, del = new Set(p?.del || []);
+  const p = t.pend, edits = p?.set || {}, del = new Set(p?.del || []), dirOf = i => sortDir(t, i);
   updatePendBar(t);
   const insRows = (p?.ins || []).map((v, k) => `<tr class="inserted"><td class="rn" title="New row">+</td>${idx.map(i =>
     `<td class="${r.cols[i] in v ? 'edited' : ''}" data-c="${i}" data-r="i${k}">${r.cols[i] in v ? cellHtml(v[r.cols[i]], i, -1) : '<span class="null">DEFAULT</span>'}</td>`).join('')}</tr>`).join('');
   const shown = (row, ri, i) => (edits[ri] && r.cols[i] in edits[ri] ? edits[ri][r.cols[i]] : row[i]);
   const filt = canFilter(t) && !r.explain;
-  const head = '<th class="rn">#</th>' + idx.map(i => `<th data-sort="${i}" title="${esc(typeOf(r.cols[i]))}">${esc(r.cols[i])}${s && s.i === i ? (s.dir > 0 ? ' ▲' : ' ▼') : ''}${filt ? `<span class="fb${fltCond(t, r.cols[i]) ? ' on' : ''}" data-fcol="${i}" title="Filter by ${esc(r.cols[i])}">${FUNNEL}</span>` : ''}</th>`).join('');
-  const body = insRows + viewOrder(t).map((ri, k) => [r.rows[ri], ri, k]).map(([row, ri, k]) => `<tr class="${badRow(row) ? 'bad' : ''}${del.has(ri) ? ' deleted' : ''}"><td class="rn" data-row="${ri}" title="All fields of the row">${off + k + 1}</td>${idx.map(i => {
-    const v = shown(row, ri, i), ed = edits[ri] && r.cols[i] in edits[ri];
-    return `<td class="${badCell(row, i) ? 'bad' : ''}${ed ? ' edited' : ''}" data-c="${i}" data-r="${ri}" title="${v === null ? '' : esc(String(v).slice(0, 500))}">${cellHtml(v, i, ri, ed ? null : fkOf(r.cols[i]), !ed && urefOf(r.cols[i]))}</td>`;
-  }).join('')}</tr>`).join('');
-  el.innerHTML = `<table class="grid"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>` + (r.rows.length || insRows ? '' : '<div class="empty">Empty</div>');
+  const head = '<th class="rn">#</th>' + idx.map(i => `<th data-sort="${i}" title="${esc(typeOf(r.cols[i]))}">${esc(r.cols[i])}${dirOf(i) ? (dirOf(i) > 0 ? ' ▲' : ' ▼') : ''}${filt ? `<span class="fb${fltCond(t, r.cols[i]) ? ' on' : ''}" data-fcol="${i}" title="Filter by ${esc(r.cols[i])}">${FUNNEL}</span>` : ''}</th>`).join('');
+  const order = viewOrder(t);
+  const rowHtml = k => {
+    const ri = order[k], row = r.rows[ri];
+    return `<tr class="${badRow(row) ? 'bad' : ''}${del.has(ri) ? ' deleted' : ''}"><td class="rn" data-row="${ri}" title="All fields of the row">${off + k + 1}</td>${idx.map(i => {
+      const v = shown(row, ri, i), ed = edits[ri] && r.cols[i] in edits[ri];
+      return `<td class="${badCell(row, i) ? 'bad' : ''}${ed ? ' edited' : ''}" data-c="${i}" data-r="${ri}" title="${v === null ? '' : esc(String(v).slice(0, 500))}">${cellHtml(v, i, ri, ed ? null : fkOf(r.cols[i]), !ed && urefOf(r.cols[i]))}</td>`;
+    }).join('')}</tr>`;
+  };
+  t.virt = null;
+  if (order.length <= VIRT_MIN) {
+    el.innerHTML = `<table class="grid"><thead><tr>${head}</tr></thead><tbody>${insRows}${order.map((_, k) => rowHtml(k)).join('')}</tbody></table>` + (r.rows.length || insRows ? '' : '<div class="empty">Empty</div>');
+    return;
+  }
+  // Large results: fixed column widths (monospace, so measured in ch over every row) and only the rows in view.
+  const cols = idx.map(i => {
+    let w = r.cols[i].length + (filt ? 3 : 0) + 2;
+    for (const row of r.rows) { const v = row[i]; if (v !== null && v !== undefined) { const n = String(v).length; if (n > w) w = n; } }
+    return `<col style="width:min(calc(${Math.min(w, 60)}ch + 21px),380px)">`;
+  }).join('');
+  const rnW = String(off + order.length).length;
+  // full-height placeholder first, so a re-render (edit, hidden column) keeps the scroll position
+  const top = el.scrollTop, rh = t.virtRh || 23;
+  el.innerHTML = `<table class="grid virt"><colgroup><col style="width:calc(${rnW}ch + 21px)">${cols}</colgroup><thead><tr>${head}</tr></thead><tbody>${insRows}<tr class="sp"><td colspan="${idx.length + 1}" style="height:${order.length * rh}px"></td></tr></tbody></table>`;
+  el.scrollTop = top;
+  t.virt = {rowHtml, insRows, n: order.length, span: idx.length + 1, rh, start: -1};
+  if (!el.virtBound) { el.virtBound = true; el.addEventListener('scroll', () => { if (t.virt && !t.virt.raf) t.virt.raf = requestAnimationFrame(() => { t.virt.raf = 0; virtPaint(t); }); }); }
+  virtPaint(t);
+}
+
+const VIRT_MIN = 200, VIRT_PAD = 30;
+// Paints the rows around the scroll position between two spacer rows; re-paints only after a real move.
+function virtPaint(t, force) {
+  const v = t.virt, el = $('.result', t.el);
+  if (!v) return;
+  const tb = $('tbody', el), insH = $('thead', el).offsetHeight + (v.insRows ? ($$('tr.inserted', tb).reduce((a, x) => a + x.offsetHeight, 0)) : 0);
+  const vs = Math.max(0, Math.floor((el.scrollTop - insH) / v.rh)), ve = Math.min(v.n, vs + Math.ceil(el.clientHeight / v.rh) + 1);
+  if (!force && v.start >= 0 && vs >= v.start && ve <= v.end) return;
+  const start = Math.max(0, vs - VIRT_PAD), end = Math.min(v.n, ve + VIRT_PAD);
+  const sp = h => (h ? `<tr class="sp"><td colspan="${v.span}" style="height:${h}px"></td></tr>` : '');
+  let html = v.insRows + sp(start * v.rh);
+  for (let k = start; k < end; k++) html += v.rowHtml(k);
+  tb.innerHTML = html + sp((v.n - end) * v.rh);
+  Object.assign(v, {start, end});
+  const tr = $('tr:not(.sp):not(.inserted)', tb), h = tr?.offsetHeight;
+  if (h && Math.abs(h - v.rh) > 0.5) { v.rh = t.virtRh = h; virtPaint(t, true); }
 }
 
 // Sorting permutes a view order and never reorders r.rows: staged edits/deletes are keyed by row index.
 function viewOrder(t) {
   const r = t.res, s = t.sort;
   if (!s) return r.rows.map((_, ri) => ri);
-  if (t.orderOf === r && t.orderKey === s.i * s.dir && t.order.length === r.rows.length) return t.order;
+  if (t.permOf === r && t.permKey === s.i * s.dir && t.perm.length === r.rows.length) return t.perm;
   const {i, dir} = s;
-  t.order = r.rows.map((_, ri) => ri).sort((ra, rb) => {
+  t.perm = r.rows.map((_, ri) => ri).sort((ra, rb) => {
     const x = r.rows[ra][i], y = r.rows[rb][i];
     if (x === y) return 0;
     if (x === null) return 1;
@@ -655,14 +695,30 @@ function viewOrder(t) {
     const nx = +x, ny = +y;
     return (!isNaN(nx) && !isNaN(ny) ? nx - ny : String(x).localeCompare(String(y))) * dir;
   });
-  t.orderOf = r; t.orderKey = s.i * s.dir;
-  return t.order;
+  t.permOf = r; t.permKey = s.i * s.dir;
+  return t.perm;
 }
 
-function sortBy(t, i) {
-  const cur = t.sort;
-  t.sort = {i, dir: cur && cur.i === i ? -cur.dir : 1};
-  renderResult(t);
+// Table tabs sort on the server (ORDER BY over the whole table, back to page 1); other results sort the loaded rows.
+const serverSort = t => t.type === 'table' && !t.res?.explain;
+function sortDir(t, i) {
+  if (!serverSort(t)) return t.sort && t.sort.i === i ? t.sort.dir : 0;
+  const m = (t.order || '').trim().match(/^(.*?)(?:\s+(ASC|DESC))?$/i);
+  return m && m[1] === quoteId(driverOf(t.conn), t.res.cols[i]) ? (/^desc$/i.test(m[2] || '') ? -1 : 1) : 0;
+}
+
+async function sortBy(t, i) {
+  if (!serverSort(t)) {
+    const cur = t.sort;
+    t.sort = {i, dir: cur && cur.i === i ? -cur.dir : 1};
+    return renderResult(t);
+  }
+  const prev = [t.order, t.offset];
+  t.order = quoteId(driverOf(t.conn), t.res.cols[i]) + (sortDir(t, i) > 0 ? ' DESC' : ' ASC');
+  t.offset = 0;
+  if (await runTable(t) === false) { [t.order, t.offset] = prev; return; }
+  $('.order', t.el).value = t.order;
+  saveTabs();
 }
 
 function gridClick(t, e) {

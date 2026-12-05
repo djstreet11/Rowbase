@@ -77,6 +77,7 @@ table.grid th{position:sticky;top:0;background:var(--panel2);text-align:left;fon
 table.grid th[data-sort]{cursor:pointer}
 table.grid td{padding:4px 10px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);white-space:nowrap;max-width:380px;overflow:hidden;text-overflow:ellipsis}
 table.grid tr:hover td{background:var(--hover)}
+table.grid.virt{table-layout:fixed;width:0}table.grid tr.sp td{padding:0;border:0;background:none}
 table.grid .rn{color:var(--muted);cursor:pointer;text-align:right;position:sticky;left:0;background:var(--panel2);z-index:1}
 table.grid th.rn{z-index:3}
 table.grid.tp th.fld{position:sticky;left:0;background:var(--panel2);z-index:1;text-align:left}
