@@ -17,7 +17,7 @@ jobs:
           - {os: ubuntu-latest, linux: x64}
           - {os: ubuntu-24.04-arm, linux: arm64}
           - {os: windows-2022}          # binary runs on Windows 10 and 11
-          - {os: macos-14}              # Apple Silicon
+          - {os: macos-15}              # Apple Silicon (macos-14 runners are retired)
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
