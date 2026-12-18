@@ -32,6 +32,9 @@ See docs/RELEASING.md for the full guide. Key facts:
   `git tag -a vX.Y.Z` → push main + tag. The `pypi` job fails if pyproject version ≠ tag.
 - .github/workflows/release.yml builds Linux x64/arm64, Windows x64 (doctor runs on the runner), macOS arm64 one-files + DMG
   (embeds the CLI) and publishes them to https://github.com/djstreet11/Rowbase/releases (~20–30 min).
+- A re-run uses the workflow file at the tag: a workflow fix needs a new patch tag (v0.4.0 died on the retired `macos-14`
+  runner, shipped as v0.4.1). "configuration … is not supported" annotation = runner image retired → bump it.
+  Job logs need a GitHub sign-in; without it read the run page (`get_page_text`) — Actions API is rate-limited (60/h).
 - Watch by run id: `curl -s https://api.github.com/repos/djstreet11/Rowbase/actions/runs/<id>` (match the run id, not a text pattern
   across several runs — a pattern once matched another run's "completed").
 
