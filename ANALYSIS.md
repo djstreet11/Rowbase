@@ -126,7 +126,7 @@ the OS keychain, and one server routes to every exposed connection. Lead with th
 | # | Idea | Impact | Effort | Why |
 |---|---|---|---|---|
 | 1 | MCP audit log (`history.jsonl`, `source: "mcp"`) + viewer filter; then a live "agent activity" feed in both GUIs reading the same file | High | S (+S per GUI) |
-| 2 | Per-connection MCP policy: allowed tables / hidden columns / masked columns (PII) | High | M | The real answer to "why not a read-only DB role"; natural paid feature |
+| 2 | Per-connection MCP policy: allowed tables / hidden columns / masked columns (PII) | High | M | The real answer to "why not a read-only DB role"; key safety feature |
 | 3 | `rowbase mcp --http` with token (remote/team use) | High | M | Opens server/team deployment; Docker image already exists |
 | 4 | DuckDB + SQL Server drivers (`add-driver` skill exists) | Med-High | M each | Widens the top of the funnel |
 | 5 | Web UI: query cancel + streaming export | Med | M | Removes the two worst web gaps |
@@ -138,43 +138,17 @@ the OS keychain, and one server routes to every exposed connection. Lead with th
 
 ---
 
-## 3. Monetization & subscription plans
+## 3. Funding & sustainability
 
-**Current state.** None. Apache-2.0, no accounts, no telemetry, no payment code. SPEC §7 lists
-"License / monetization" as an open question. Problems with the status quo: no revenue to pay for the Apple Developer
-Program and a Windows signing certificate (which the product needs), and no usage signal at all — with telemetry off
-by design, there is no way to know whether anyone uses it beyond GitHub stars and PyPI download counts.
+**Decision.** Rowbase is non-commercial open source (Apache-2.0): no paid tiers, no licence keys, no accounts,
+no telemetry. Every feature — including MCP policies, column masking and audit — belongs to the free project.
 
-**Constraint to respect.** The trust model (local-only, no telemetry, open source) is the product. Anything that
-needs a login for the core client would destroy the positioning. Monetize *team and governance* features, never
-single-user safety.
+**Costs to cover.** Apple Developer Program (notarization) and a Windows code-signing certificate.
+Options that keep the project non-commercial: GitHub Sponsors / Open Collective donations, free signing for OSS
+(SignPath Foundation), and tool programs for OSS maintainers (JetBrains, 1Password, AI-assistant programs).
 
-### Proposed tiers
-
-| Tier | Price idea | Contents | Why here |
-|---|---|---|---|
-| **Free (OSS core)** | 0 | Everything that exists today: all engines, GUI, CLI, MCP read-only, `apply_changes`, editing, export, SSH, auto-update | Adoption and trust; safety must never be paywalled |
-| **Pro (individual)** | one-time ~$49–79 or ~$5–7/mo | MCP policies (table allow-lists, column masking), MCP audit viewer with export, saved queries synced via the user's own git/iCloud folder, extra engines beyond the core three (SQL Server, ClickHouse, Oracle), signed "Pro" builds first | Features a solo dev wants once agents touch real data; no server needed |
-| **Team** | ~$10–15/user/mo | HTTP MCP gateway with SSO/tokens, shared connection catalog (no secrets) + central policy file, org-wide audit log shipping (file/S3/webhook), enforced read-only (users cannot flip RW) | Buyer is a team lead / security person; value is governance |
-| **Enterprise** | quote | On-prem gateway support, SAML, policy-as-code review, priority fixes | Only if Team gets pull |
-
-Implementation note: Pro can be an offline-verified licence key (EdDSA, same primitive already used for Sparkle) —
-no account, no phone-home — which keeps the privacy promise. Selling as an individual needs a merchant of record.
-
-**Upsell triggers that arise naturally.**
-- User enables *Allow writes* for MCP → show "record everything the assistant changes (audit) — Pro".
-- Connection tagged `env: prod` is exposed to MCP, or its schema has columns named like `email`, `phone`,
-  `password`, `token` (cheap check on the cached catalog) → non-blocking "N columns look like PII" hint offering
-  column masking.
-- Second machine / second teammate → shared catalog and policies (Team).
-- First connection to a non-core engine.
-
-**Limits.** Do not add artificial limits to the free tier (connection counts, row caps) — competitors do, and
-"no limits, no account" is a selling point. Gate by *capability*, not *quantity*.
-
-**Realism check.** Individual developer-tool licences rarely exceed hobby income; the only tier with a plausible
-business is Team, and it requires feature #3 (HTTP gateway) and #2 (policies) from §2.4 first. Until then,
-GitHub Sponsors + the JetBrains OSS licence already planned are the honest options.
+**Constraint to respect.** The trust model (local-only, no telemetry, open source) is the product: never gate safety
+features, never add quantity limits or a login to the client.
 
 ---
 
@@ -677,7 +651,7 @@ Verification = targeted read of the referenced code; nothing was executed.
 - 500 responses drop the traceback; unreadable error on a broken `connections.json` → §8.
 - Per-keystroke full re-highlight in the web console → §6.
 - "No secrets in the MCP client config" as the lead differentiator vs headless MCP servers → §1.
-- Parameterized saved queries as typed MCP tools; live agent-activity feed; PII-column-name upsell hint;
+- Parameterized saved queries as typed MCP tools; live agent-activity feed; PII-column-name hint;
   views/triggers/routines inspector → §2.2, §2.4, §3.
 - Sort-then-preview and `'00123'` steps for the `run-ui` regression path → §7.4.
 
@@ -696,8 +670,8 @@ Verification = targeted read of the referenced code; nothing was executed.
   contexts"; no evidence for the claim.
 - "`sslmode=require` without verification is a vulnerability" — libpq semantics, already assessed in C5; the real
   gaps are the default and the missing UI.
-- Paywalling the signed/notarized app, 3-connection trial — conflicts with §3 (signing is the trust prerequisite;
-  Apache-2.0 source makes it unenforceable; no quantity limits).
+- Paywalling the signed/notarized app, 3-connection trial — conflicts with §3 (the project is non-commercial;
+  signing is the trust prerequisite; no quantity limits).
 - `reftables` "transfers megabytes on connect" — overstated: the browser receives a count; the catalog read is
   server-side and cached. Covered by the refs items in §6.
 - `noindex` meta for the localhost UI, Redis driver, visual EXPLAIN tree, `\N` NULL-editing shortcut, NIO error

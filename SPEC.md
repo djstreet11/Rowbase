@@ -209,7 +209,7 @@ Deferred; keep contracts (§5) portable.
 | 5 — Beyond | ER diagrams, AI assistant, MCP server, Linux/Windows | 🟡 MCP server ✅ (PyPI + MCP Registry); Linux .deb / one-file binaries |
 
 ## 7. Open questions
-- License / monetization (open source? free core?).
+- License: decided — Apache-2.0, non-commercial (no paid tiers); funding only via donations/OSS programs.
 - UI languages beyond English (user speaks Russian/Ukrainian).
 
 
