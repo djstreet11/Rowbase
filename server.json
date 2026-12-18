@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://github.com/djstreet11/Rowbase",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "rowbase-db",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "transport": {
         "type": "stdio"
       },

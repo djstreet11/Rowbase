@@ -5,7 +5,9 @@ All notable changes to Rowbase. Versions apply to the native macOS app, the one-
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-05
+## [0.4.1] - 2026-12-18
+0.4.0 was tagged but never published: its release build failed on a retired macOS runner. 0.4.1 ships the same changes.
+
 ### Security
 - MySQL executable comments (`/*! … */`, `/*M! … */`) are scanned by the read-only guard instead of being skipped.
 - MCP `query`, `sample`, `count` and `explain` stay read-only when writes are allowed; writes go only through `apply_changes`.
@@ -73,8 +75,8 @@ SQLite; read-only by default; OS keychain for passwords; FK navigation, row insp
 EXPLAIN and cancel; row editing with SQL preview; export to CSV/TSV/JSON/Markdown/SQL; SSH tunnels; database switcher;
 one-file binaries for macOS, Linux and Windows; Apache-2.0.
 
-[Unreleased]: https://github.com/djstreet11/Rowbase/compare/v0.4.0...HEAD
-[0.4.0]: https://github.com/djstreet11/Rowbase/compare/v0.3.0...v0.4.0
+[Unreleased]: https://github.com/djstreet11/Rowbase/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/djstreet11/Rowbase/compare/v0.3.0...v0.4.1
 [0.3.0]: https://github.com/djstreet11/Rowbase/compare/v0.2.5...v0.3.0
 [0.2.5]: https://github.com/djstreet11/Rowbase/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/djstreet11/Rowbase/compare/v0.2.3...v0.2.4
