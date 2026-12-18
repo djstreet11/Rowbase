@@ -80,3 +80,9 @@ Consequences: one source of truth for all agents.
 ## 2026-10-03 — Shared contracts between tracks
 Decision: same `connections.json` schema (no secrets), history JSONL, guard rules in Python and Swift tracks.
 Consequences: agents (CLI) and the native app see the same connections.
+
+## 2026-12-19 — Non-commercial project, no paid tiers
+Decision: Rowbase stays non-commercial Apache-2.0: no Pro/Team tiers, licence keys or upsells; all features free.
+Why: eligibility for OSS programs (JetBrains, 1Password, AI-assistant programs) requires non-commercial use; trust model.
+Rejected: open-core Pro/Team tiers (old ANALYSIS.md §3; kept privately in the git-ignored `MONETIZATION.local.md`).
+Funding: donations (GitHub Sponsors / Open Collective) and free OSS signing/tool programs only.
