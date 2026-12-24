@@ -5,6 +5,9 @@ so a person and an AI assistant use the same saved connections under the same sa
 honestly, with what people usually use instead. Statements about other tools are general and dated December 2026;
 check their own documentation for the current state.
 
+One tool at a time, with sources: [TablePlus](https://rowbase.pp.ua/compare/tableplus/), [DBeaver](https://rowbase.pp.ua/compare/dbeaver/),
+[DataGrip](https://rowbase.pp.ua/compare/datagrip/), [MySQL Workbench](https://rowbase.pp.ua/compare/mysql-workbench/), [DBHub](https://rowbase.pp.ua/compare/dbhub/).
+
 ## Rowbase vs a read-only database user
 The read-only role is the real alternative, and where you can create one, you should: it is enforced by the server
 and covers every client. Rowbase adds to it rather than replacing it.

@@ -12,6 +12,7 @@ Key facts:
 Install:
 - PyPI: `pipx install rowbase-db` or `uv tool install rowbase-db`
 - Register with Claude Code: `claude mcp add rowbase -- uvx --from rowbase-db rowbase mcp`
+- Website: https://rowbase.pp.ua/
 - Downloads (DMG, one-file binaries, .deb): https://github.com/djstreet11/Rowbase/releases/latest
 - MCP Registry name: `io.github.djstreet11/rowbase`
 
@@ -21,6 +22,16 @@ Install:
 - [Security model](https://github.com/djstreet11/Rowbase/blob/main/docs/SECURITY-MODEL.md): the four layers, what each stops, known limits
 - [Comparison](https://github.com/djstreet11/Rowbase/blob/main/docs/COMPARISON.md): vs a read-only DB user, other MCP database servers, GUI clients
 - [Changelog](https://github.com/djstreet11/Rowbase/blob/main/CHANGELOG.md)
+
+## Website
+- [Connect an AI assistant](https://rowbase.pp.ua/docs/connect-ai-assistant/): setup for Claude Code, Claude Desktop, Cursor, Codex, VS Code
+- [Read-only access](https://rowbase.pp.ua/docs/read-only/): how it works and how to check it
+- [PostgreSQL read-only user](https://rowbase.pp.ua/docs/postgres-read-only-user/) and [MySQL read-only user](https://rowbase.pp.ua/docs/mysql-read-only-user/): the SQL, tested
+- [MCP server](https://rowbase.pp.ua/mcp/): also per engine, [MySQL](https://rowbase.pp.ua/mcp/mysql/) and [Postgres](https://rowbase.pp.ua/mcp/postgres/)
+- Clients: [MySQL](https://rowbase.pp.ua/mysql-client/), [Postgres](https://rowbase.pp.ua/postgres-client/), [SQLite](https://rowbase.pp.ua/sqlite-viewer/)
+- Rowbase compared with [TablePlus](https://rowbase.pp.ua/compare/tableplus/), [DBeaver](https://rowbase.pp.ua/compare/dbeaver/), [DataGrip](https://rowbase.pp.ua/compare/datagrip/), [MySQL Workbench](https://rowbase.pp.ua/compare/mysql-workbench/), [DBHub](https://rowbase.pp.ua/compare/dbhub/)
+- [MCP vs CLI for database access, measured](https://rowbase.pp.ua/blog/mcp-vs-cli-database/)
+- [AI agent deleted a database: 6 cases, what stops it](https://rowbase.pp.ua/blog/ai-agent-deleted-database/)
 
 ## Optional
 - [Spec](https://github.com/djstreet11/Rowbase/blob/main/SPEC.md): architecture and shared contracts
