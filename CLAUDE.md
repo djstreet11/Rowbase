@@ -96,6 +96,9 @@ Fast, read-only-by-default DB client with a connection manager (TablePlus-like),
 Generic: no company/AWIS/1C specifics. Two tracks: **A — Python** (`rowbase` CLI for agents, MCP server, local web UI; MySQL/MariaDB,
 PostgreSQL, SQLite) and **B — native macOS app** (Swift 6 + SwiftUI/AppKit, Apple Silicon, `native/`, SwiftPM). Linux/Windows UI — far future.
 Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.djstreet11/rowbase`; releases ship DMG, one-file binaries, `.deb`.
+Website: https://rowbase.pp.ua (Astro 7, private repo `djstreet11/rowbase-site`, local `../rowbase-site`; its rules, page plan and deploy steps live there).
+It states product version, file names/sizes and real 0.4.1 output → each release needs a site update. README, `llms.txt` and `docs/` link to its
+pages: a changed site address must be changed here too. PyPI, MCP Registry and `.deb` pick up links only with a new release.
 
 ## Layout
 - `rowbase/`: `guard.py` (RO guard), `drivers.py`, `store.py` (connections + secrets), `engine.py` (execute, pool, catalog), `cli.py`,
@@ -136,7 +139,7 @@ Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.
 
 ## Environment and MCP specifics
 - macOS, Apple Silicon. System Python 3.12.5 has no drivers. Xcode 26.3, Swift 6.2.4, Docker available. macOS has no `timeout`:
-  `perl -e 'alarm 40; exec @ARGV' cmd`. `gh` is not installed.
+  `perl -e 'alarm 40; exec @ARGV' cmd`. `gh` is installed and logged in as `djstreet11`.
 - Local servers (Homebrew): MariaDB 11.5 (socket `/tmp/mysql.sock`), PostgreSQL 15.3 (socket dir `/tmp`); user `admin`, socket auth, no password.
 - Fixture DB `rowbase_test` is dropped/recreated by tests — never use it manually. Scratch fixture `shop` (customers + orders, FK, NULL/'')
   in `.scratch-home/shop.db` and DB `rowbase_scratch` (MariaDB/PG), connections "shop lite/my/pg". Follow fixtures: PG `sku`/`sku_line` (varchar key `'00123'`),

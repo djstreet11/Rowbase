@@ -68,4 +68,6 @@ The workflow publishes auto-generated notes; the user pastes the proper text. Af
 - downloads table (DMG, macos-arm64, linux-x64/arm64, windows-x64.exe);
 - install lines: `pipx install rowbase-db`, `claude mcp add rowbase -- uvx --from rowbase-db rowbase mcp`;
 - the "not code-signed yet" note (until Developer ID / Windows signing exist).
+
+Then tell the user the website needs an update: `../rowbase-site` holds the version (`src/consts.ts`) and file names/sizes (`src/data/download.ts`).
 Tell the user: Releases → the version → Edit → replace the text → Update release.
