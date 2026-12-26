@@ -7,7 +7,7 @@ Everything needed to present Rowbase on GitHub and announce it. Copy-paste ready
 **About → Description** (≤ 350 chars):
 > Fast, safe database client for humans and AI agents — MySQL/MariaDB, PostgreSQL, SQLite. Native macOS app + one-file app for Linux & Windows. Read-only by default, built-in MCP server for Claude, Cursor & Codex.
 
-**About → Website**: `https://rowbase.pp.ua`
+**About → Website**: `https://rowbasedb.com`
 
 **About → Topics** (20, GitHub's maximum):
 ```

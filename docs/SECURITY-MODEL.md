@@ -4,7 +4,7 @@ Rowbase connections are read-only unless you switch a connection to read-write, 
 independent layers, so a statement has to get past every one of them to change data. This page lists what each layer
 stops, what it does not, and how to check it yourself. Applies to the Python track (CLI, web UI, MCP server, one-file
 binaries) and the native macOS app; both implement the same rules and are tested against the same vectors.
-Shorter version for users: <https://rowbase.pp.ua/docs/read-only/>.
+Shorter version for users: <https://rowbasedb.com/docs/read-only/>.
 
 ## The four layers (read-only connections)
 

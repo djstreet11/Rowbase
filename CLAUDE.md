@@ -96,7 +96,7 @@ Fast, read-only-by-default DB client with a connection manager (TablePlus-like),
 Generic: no company/AWIS/1C specifics. Two tracks: **A — Python** (`rowbase` CLI for agents, MCP server, local web UI; MySQL/MariaDB,
 PostgreSQL, SQLite) and **B — native macOS app** (Swift 6 + SwiftUI/AppKit, Apple Silicon, `native/`, SwiftPM). Linux/Windows UI — far future.
 Published: PyPI `rowbase-db` (name `rowbase` is taken), MCP Registry `io.github.djstreet11/rowbase`; releases ship DMG, one-file binaries, `.deb`.
-Website: https://rowbase.pp.ua (Astro 7, private repo `djstreet11/rowbase-site`, local `../rowbase-site`; its rules, page plan and deploy steps live there).
+Website: https://rowbasedb.com (Astro 7, private repo `djstreet11/rowbase-site`, local `../rowbase-site`; its rules, page plan and deploy steps live there).
 It states product version, file names/sizes and real 0.4.1 output → each release needs a site update. README, `llms.txt` and `docs/` link to its
 pages: a changed site address must be changed here too. PyPI, MCP Registry and `.deb` pick up links only with a new release.
 
