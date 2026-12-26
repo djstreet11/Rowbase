@@ -32,7 +32,7 @@ classifiers = [
 dependencies = ["pymysql>=1.1", "pg8000>=1.31", "keyring>=24"]  # all pure Python → one-file builds on any OS
 
 [project.urls]
-Homepage = "https://rowbase.pp.ua"
+Homepage = "https://rowbasedb.com"
 Source = "https://github.com/djstreet11/Rowbase"
 Download = "https://github.com/djstreet11/Rowbase/releases/latest"
 Documentation = "https://github.com/djstreet11/Rowbase/tree/main/docs"

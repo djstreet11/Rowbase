@@ -6,10 +6,10 @@
 <p align="center"><b>A fast, good-looking, read-only-by-default database client — for humans and for AI agents.</b><br>
 MySQL / MariaDB · PostgreSQL · SQLite · native macOS app · one-file app for macOS, Linux &amp; Windows · built-in MCP server</p>
 
-<p align="center"><b><a href="https://rowbase.pp.ua/">rowbase.pp.ua</a></b> ·
-  <a href="https://rowbase.pp.ua/download/">Download</a> ·
-  <a href="https://rowbase.pp.ua/docs/connect-ai-assistant/">Connect an AI assistant</a> ·
-  <a href="https://rowbase.pp.ua/docs/read-only/">How read-only works</a></p>
+<p align="center"><b><a href="https://rowbasedb.com/">rowbasedb.com</a></b> ·
+  <a href="https://rowbasedb.com/download/">Download</a> ·
+  <a href="https://rowbasedb.com/docs/connect-ai-assistant/">Connect an AI assistant</a> ·
+  <a href="https://rowbasedb.com/docs/read-only/">How read-only works</a></p>
 
 <p align="center">
   <a href="https://github.com/djstreet11/Rowbase/releases/latest"><img src="https://img.shields.io/github/v/release/djstreet11/Rowbase?label=download" alt="Latest release"></a>
@@ -81,7 +81,7 @@ truncated: false
 ```
 Tools: `guide`, `connections`, `databases`, `tables`, `describe`, `search_schema`, `sample`, `count`, `query`, `explain`, `find_ref`
 (+ `apply_changes` only when you allow writes). Details: [docs/MCP.md](https://github.com/djstreet11/Rowbase/blob/main/docs/MCP.md).
-Step-by-step setup for Claude Code, Claude Desktop, Cursor, Codex and VS Code: [rowbase.pp.ua/docs/connect-ai-assistant](https://rowbase.pp.ua/docs/connect-ai-assistant/).
+Step-by-step setup for Claude Code, Claude Desktop, Cursor, Codex and VS Code: [rowbasedb.com/docs/connect-ai-assistant](https://rowbasedb.com/docs/connect-ai-assistant/).
 
 ## CLI
 Install from PyPI (`pipx install rowbase-db` / `uv tool install rowbase-db`) or use a one-file download.
@@ -98,15 +98,15 @@ rowbase update    # update a one-file binary in place (--check: only check)
 <details><summary>Dark mode</summary><img src="https://raw.githubusercontent.com/djstreet11/Rowbase/main/docs/assets/dark.png" alt="Dark mode"></details>
 
 ## Guides and comparisons
-On the website, [rowbase.pp.ua](https://rowbase.pp.ua/):
-- **Set up:** [connect an AI assistant](https://rowbase.pp.ua/docs/connect-ai-assistant/) · [check that read-only holds](https://rowbase.pp.ua/docs/read-only/) ·
-  create a read-only user in [PostgreSQL](https://rowbase.pp.ua/docs/postgres-read-only-user/) or [MySQL](https://rowbase.pp.ua/docs/mysql-read-only-user/)
-- **By database:** [MySQL client](https://rowbase.pp.ua/mysql-client/) · [Postgres client](https://rowbase.pp.ua/postgres-client/) · [SQLite viewer](https://rowbase.pp.ua/sqlite-viewer/) ·
-  MCP server for [MySQL](https://rowbase.pp.ua/mcp/mysql/) and [Postgres](https://rowbase.pp.ua/mcp/postgres/)
-- **Compared with:** [TablePlus](https://rowbase.pp.ua/compare/tableplus/) · [DBeaver](https://rowbase.pp.ua/compare/dbeaver/) · [DataGrip](https://rowbase.pp.ua/compare/datagrip/) ·
-  [MySQL Workbench](https://rowbase.pp.ua/compare/mysql-workbench/) · [DBHub](https://rowbase.pp.ua/compare/dbhub/)
-- **Articles:** [MCP vs CLI for database access, measured](https://rowbase.pp.ua/blog/mcp-vs-cli-database/) ·
-  [AI agent deleted a database: 6 cases](https://rowbase.pp.ua/blog/ai-agent-deleted-database/)
+On the website, [rowbasedb.com](https://rowbasedb.com/):
+- **Set up:** [connect an AI assistant](https://rowbasedb.com/docs/connect-ai-assistant/) · [check that read-only holds](https://rowbasedb.com/docs/read-only/) ·
+  create a read-only user in [PostgreSQL](https://rowbasedb.com/docs/postgres-read-only-user/) or [MySQL](https://rowbasedb.com/docs/mysql-read-only-user/)
+- **By database:** [MySQL client](https://rowbasedb.com/mysql-client/) · [Postgres client](https://rowbasedb.com/postgres-client/) · [SQLite viewer](https://rowbasedb.com/sqlite-viewer/) ·
+  MCP server for [MySQL](https://rowbasedb.com/mcp/mysql/) and [Postgres](https://rowbasedb.com/mcp/postgres/)
+- **Compared with:** [TablePlus](https://rowbasedb.com/compare/tableplus/) · [DBeaver](https://rowbasedb.com/compare/dbeaver/) · [DataGrip](https://rowbasedb.com/compare/datagrip/) ·
+  [MySQL Workbench](https://rowbasedb.com/compare/mysql-workbench/) · [DBHub](https://rowbasedb.com/compare/dbhub/)
+- **Articles:** [MCP vs CLI for database access, measured](https://rowbasedb.com/blog/mcp-vs-cli-database/) ·
+  [AI agent deleted a database: 6 cases](https://rowbasedb.com/blog/ai-agent-deleted-database/)
 
 ## FAQ
 **Can an AI agent modify my database through Rowbase?**

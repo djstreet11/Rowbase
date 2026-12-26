@@ -13,7 +13,7 @@ claude mcp add rowbase -- /path/to/rowbase mcp                       # Claude Co
 {"mcpServers": {"rowbase": {"command": "/path/to/rowbase", "args": ["mcp"]}}}   # Claude Desktop / Cursor
 ```
 
-Step-by-step guide per assistant: <https://rowbase.pp.ua/docs/connect-ai-assistant/>.
+Step-by-step guide per assistant: <https://rowbasedb.com/docs/connect-ai-assistant/>.
 
 ## Safety
 - **Read-only by default.** Unless *Allow writes* is enabled in AI / MCP settings, every connection is forced read-only

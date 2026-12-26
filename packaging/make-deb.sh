@@ -22,7 +22,7 @@ Section: database
 Priority: optional
 Recommends: xdg-utils
 Installed-Size: $(du -sk "$ROOT/usr" | cut -f1)
-Homepage: https://rowbase.pp.ua
+Homepage: https://rowbasedb.com
 Description: Fast, safe-by-default database client (MySQL, PostgreSQL, SQLite)
  Read-only by default. Local web UI with column filters and a visual query
  builder, a CLI for scripts and AI agents, and a built-in MCP server.

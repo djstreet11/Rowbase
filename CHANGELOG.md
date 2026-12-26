@@ -5,7 +5,7 @@ All notable changes to Rowbase. Versions apply to the native macOS app, the one-
 
 ## [Unreleased]
 ### Added
-- Website: <https://rowbase.pp.ua/> with downloads, setup guides and comparisons; linked from PyPI, the MCP Registry and the `.deb`.
+- Website: <https://rowbasedb.com/> with downloads, setup guides and comparisons; linked from PyPI, the MCP Registry and the `.deb`.
 
 ## [0.4.1] - 2026-12-18
 0.4.0 was tagged but never published: its release build failed on a retired macOS runner. 0.4.1 ships the same changes.
