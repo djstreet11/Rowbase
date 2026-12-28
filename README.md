@@ -70,6 +70,12 @@ built-in guide and creates a reusable skill. Or register manually:
 claude mcp add rowbase -- /path/to/rowbase mcp          # one-file binary or app
 claude mcp add rowbase -- uvx --from rowbase-db rowbase mcp   # straight from PyPI, nothing to download
 ```
+Or install the Claude Code plugin: the same server plus a skill for querying your databases (needs
+[uv](https://docs.astral.sh/uv/) and Python 3.10+; use it instead of `claude mcp add`, not together with it):
+```bash
+claude plugin marketplace add djstreet11/Rowbase
+claude plugin install rowbase@rowbase
+```
 Listed in the official [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.djstreet11/rowbase`.
 
 Results come back as compact [TOON](https://toonformat.dev) tables (~40% fewer tokens than JSON):

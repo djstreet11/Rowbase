@@ -1,0 +1,12 @@
+{
+  "name": "rowbase",
+  "owner": { "name": "Rowbase contributors", "url": "https://github.com/djstreet11/Rowbase" },
+  "metadata": { "description": "Rowbase: query your own databases from Claude, read-only by default" },
+  "plugins": [
+    {
+      "name": "rowbase",
+      "source": "./packaging/claude-plugin",
+      "description": "Explore and query your MySQL, MariaDB, PostgreSQL and SQLite databases from Claude. Runs locally, read-only by default."
+    }
+  ]
+}

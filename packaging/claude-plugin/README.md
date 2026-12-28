@@ -8,6 +8,15 @@ Ask Claude about your own databases. This plugin starts [Rowbase](https://rowbas
 - [uv](https://docs.astral.sh/uv/) and Python 3.10 or newer.
 - At least one saved connection. Install Rowbase from [rowbasedb.com](https://rowbasedb.com), add the connection there, and the plugin will see it. Passwords stay in your system keychain; macOS may ask you once to let Python read them.
 
+## Install in Claude Code
+
+```
+/plugin marketplace add djstreet11/Rowbase
+/plugin install rowbase@rowbase
+```
+
+If you already added Rowbase with `claude mcp add`, remove that entry so its tools don't appear twice.
+
 ## Try it
 
 - "What tables are in my shop database, and how are they related?"

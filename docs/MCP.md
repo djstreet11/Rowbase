@@ -13,6 +13,12 @@ claude mcp add rowbase -- /path/to/rowbase mcp                       # Claude Co
 {"mcpServers": {"rowbase": {"command": "/path/to/rowbase", "args": ["mcp"]}}}   # Claude Desktop / Cursor
 ```
 
+Claude Code plugin (server + skill, needs `uv` and Python 3.10+), instead of `claude mcp add`:
+```
+claude plugin marketplace add djstreet11/Rowbase
+claude plugin install rowbase@rowbase
+```
+
 Step-by-step guide per assistant: <https://rowbasedb.com/docs/connect-ai-assistant/>.
 
 ## Safety
