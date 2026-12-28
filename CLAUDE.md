@@ -111,6 +111,7 @@ pages: a changed site address must be changed here too. PyPI, MCP Registry and `
   + os.replace), `MCP.md`, `PROMOTION.md` (social preview `swift docs/assets/make-social.swift`; README shots = scratch data only).
 - Promo: LinkedIn kit `promo/linkedin` (untracked): `node src/render.mjs .` renders carousel PDF/PNGs/GIF via headless Chrome.
 - Filters/builder: SQL built in `query.py` / `QueryBuilder.swift`; web UI sends structured specs to `/api/build`. Refs: `refs.py` + `Refs.swift`.
+- Claude directory plugin: `packaging/claude-plugin/` (runs the PyPI package via `uv.lock`; bump it after each PyPI release, see `release` skill).
 - Linux: `.deb` (`packaging/make-deb.sh`) + `packaging/install.sh` (~/.local, no root); `rowbase ui` reuses a running instance.
   Native app embeds the one-file CLI for MCP.
 
