@@ -61,9 +61,11 @@ See docs/RELEASING.md for the full guide. Key facts:
   version isn't on PyPI yet or is already registered. Registry limits: description ≤ 100 chars (v0.2.1 failed on that) —
   check locally first: download mcp-publisher (official registry releases) → `mcp-publisher validate`.
 
-## Claude plugin (`packaging/claude-plugin/`, submitted at claude.ai/directory/manage → Plugin bundle)
+## Claude plugin (`packaging/claude-plugin/`; portal claude.ai/directory/manage → Plugin bundle, blocked until the organization is Verified)
 - AFTER the new version is on PyPI: set it in `.claude-plugin/plugin.json` and `pyproject.toml` (version + `rowbase-db==` pin), run
   `uv lock --no-config` in that folder, `claude plugin validate packaging/claude-plugin`, then drive the `.mcp.json` command over JSON-RPC.
+- Users install it from `main` through the root `.claude-plugin/marketplace.json` (`rowbase@rowbase`): a push is a release, and they get
+  updates only when `version` in plugin.json grows. Test installs with a throwaway `CLAUDE_CONFIG_DIR`.
 - Not in `check_versions.py` on purpose: the lock needs the published wheel's hash, so the plugin lags the tag.
 - Directory rules: no binaries, no `uvx`, no `[build-system]`/`[tool]` in its pyproject. The directory follows the default branch.
 

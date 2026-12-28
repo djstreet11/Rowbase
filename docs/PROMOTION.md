@@ -61,7 +61,7 @@ Builds are not code-signed yet — macOS: System Settings → Privacy & Security
 - [punkpeye/awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers) — PR under "Databases"
 - [Glama](https://glama.ai/mcp/servers/djstreet11/Rowbase) — ✅ listed (2026-10-05). Build spec: build `uv sync`, CMD `mcp-proxy -- uv run rowbase mcp` (the `mcp` arg is required!)
 - [Smithery](https://smithery.ai), [mcp.so](https://mcp.so), [PulseMCP](https://www.pulsemcp.com/servers) — submit form
-- [Claude directory](https://claude.ai/directory/manage) — plugin ready in `packaging/claude-plugin` (2026-12-28), not submitted. Local servers are accepted only as a plugin bundle, not as a connector or MCPB; works in Claude Code and local Cowork, not in web chat
+- [Claude directory](https://claude.ai/directory/manage) — plugin ready in `packaging/claude-plugin` (2026-12-28), blocked: the portal accepts local MCP servers and scripts only from organizations with **Verified** status (developer portal → Submissions → Help and appeals → Request verified; needs a paid plan and a proven domain, a person decides). Local servers go only as a plugin bundle, not as a connector or MCPB; works in Claude Code and local Cowork, not in web chat
 - ChatGPT / Gemini app — skip (2026-12-28): both need a hosted HTTPS server; OpenAI takes local MCP only from allowlisted partners
 - Official [MCP Registry](https://registry.modelcontextprotocol.io) — ✅ listed as `io.github.djstreet11/rowbase` (auto-updated by mcp-registry.yml)
 
