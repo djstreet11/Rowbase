@@ -1,0 +1,6 @@
+[project]
+name = "rowbase-claude-plugin"
+version = "0.4.1"
+description = "Pins the published rowbase-db package for the Claude plugin"
+requires-python = ">=3.10"
+dependencies = ["rowbase-db==0.4.1"]

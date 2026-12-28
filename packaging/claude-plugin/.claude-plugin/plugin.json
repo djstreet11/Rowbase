@@ -1,0 +1,10 @@
+{
+  "name": "rowbase",
+  "version": "0.4.1",
+  "description": "Explore and query your MySQL, MariaDB, PostgreSQL and SQLite databases from Claude. Runs locally, read-only by default.",
+  "author": { "name": "Rowbase contributors", "url": "https://github.com/djstreet11/Rowbase" },
+  "homepage": "https://rowbasedb.com",
+  "repository": "https://github.com/djstreet11/Rowbase",
+  "license": "Apache-2.0",
+  "keywords": ["database", "sql", "mysql", "mariadb", "postgresql", "sqlite", "mcp"]
+}

@@ -5,6 +5,7 @@ All notable changes to Rowbase. Versions apply to the native macOS app, the one-
 
 ## [Unreleased]
 ### Added
+- Claude plugin (`packaging/claude-plugin`): the MCP server plus a skill for querying your saved connections.
 - Website: <https://rowbasedb.com/> with downloads, setup guides and comparisons; linked from PyPI, the MCP Registry and the `.deb`.
 
 ## [0.4.1] - 2026-12-18
